@@ -7,7 +7,6 @@ from typing import Any
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -20,6 +19,7 @@ from custom_components.birdnet_go.const import (
     DOMAIN,
 )
 from custom_components.birdnet_go.migration import async_migrate_entry
+from tests.conftest import find_device
 from tests.mock_server.server import MockBirdNet
 
 V1_DATA = {
@@ -177,7 +177,7 @@ async def test_v020_entry_migrates_and_sets_up(
     assert entry.unique_id == f"{mock_birdnet.host}:{mock_birdnet.port}"
     assert entry.title == "BirdNET-Go"
     assert entry.runtime_data.coordinator.min_confidence == 0.5
-    hub = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    hub = find_device(hass, entry.entry_id, entry.entry_id)
     assert hub is not None
     assert hub.name == "BirdNET-Go"
     # The dropped token is never sent.
