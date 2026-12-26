@@ -63,7 +63,6 @@ warn_unused_ignores = true
 [[tool.mypy.overrides]]
 module = [
     "custom_components.birdnet_go",
-    "custom_components.birdnet_go.api",
     "custom_components.birdnet_go.stream",
 ]
 disable_error_code = ["arg-type", "no-any-return"]
