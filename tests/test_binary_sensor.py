@@ -19,6 +19,7 @@ from tests.test_sensor import (  # noqa: F401  (fixtures)
     _wait_until,
     describe,
     freezer,
+    snapshot,
     unload_entries,
 )
 
@@ -33,7 +34,7 @@ async def test_snapshot(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     mock_birdnet: MockBirdNet,
-    snapshot: SnapshotAssertion,
+    snapshot: SnapshotAssertion,  # noqa: F811
 ) -> None:
     await _send_levels(
         hass,

@@ -21,6 +21,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.birdnet_go.const import (
@@ -61,6 +62,16 @@ async def unload_entries(hass: HomeAssistant) -> AsyncIterator[None]:
     for entry in hass.config_entries.async_entries("birdnet_go"):
         await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+@pytest.fixture
+def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
+    """Always read ``tests/snapshots/``.
+
+    Whether syrupy's own ``snapshot`` fixture or the Home Assistant harness's
+    wins depends on plugin load order, and they look in different directories.
+    """
+    return snapshot.use_extension(HomeAssistantSnapshotExtension)
 
 
 async def _wait_until(predicate: Callable[[], bool]) -> None:
