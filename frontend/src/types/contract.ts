@@ -294,7 +294,7 @@ export interface Snapshot {
   /** Species heard today, most detections first. `hourly_counts` is set. */
   species_today: SpeciesStats[];
   activity: ActivitySummary;
-  /** Empty in guest mode. Sorted by name. */
+  /** Empty in guest mode. Sorted by name. Excluded sources are left out. */
   sources: SourceState[];
 }
 
@@ -325,7 +325,11 @@ export interface LevelsEvent {
   levels: Record<SourceKey, AudioLevel>;
 }
 
-/** The full list of in-progress detections. Only with `pending: true`. */
+/**
+ * The full list of in-progress detections. Only with `pending: true`. Sent
+ * each time BirdNET-Go publishes the list, and once right after the snapshot
+ * when the list is not empty.
+ */
 export interface PendingEvent {
   type: "pending";
   pending: PendingDetection[];

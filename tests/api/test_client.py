@@ -55,7 +55,8 @@ async def _exercise_reads(client: BirdNetGoClient) -> None:
     assert len(page.items) == 3
     assert page.total >= 3
     assert await client.species_daily()
-    assert await client.species_daily(today - timedelta(days=1)) == ()
+    assert await client.species_daily(today - timedelta(days=1))  # past dates (B6)
+    assert await client.species_daily(today + timedelta(days=1)) == ()
     assert await client.species_summary()
     assert await client.species_summary(today - timedelta(days=6), today)
     assert await client.source_counts(today - timedelta(days=6), today)
