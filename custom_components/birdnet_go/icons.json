@@ -1,0 +1,115 @@
+{
+  "entity": {
+    "sensor": {
+      "species_today": {
+        "default": "mdi:bird"
+      },
+      "species_week": {
+        "default": "mdi:calendar-week"
+      },
+      "species_total": {
+        "default": "mdi:format-list-numbered"
+      },
+      "detections_today": {
+        "default": "mdi:waveform"
+      },
+      "new_species_today": {
+        "default": "mdi:new-box"
+      },
+      "last_detection": {
+        "default": "mdi:bird"
+      },
+      "top_species_today": {
+        "default": "mdi:trophy"
+      },
+      "last_new_species": {
+        "default": "mdi:star-circle"
+      },
+      "cpu_usage": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "memory_usage": {
+        "default": "mdi:memory"
+      },
+      "disk_free": {
+        "default": "mdi:harddisk"
+      },
+      "disk_used": {
+        "default": "mdi:chart-donut"
+      },
+      "started": {
+        "default": "mdi:clock-start"
+      },
+      "version": {
+        "default": "mdi:tag"
+      },
+      "database_status": {
+        "default": "mdi:database"
+      },
+      "last_species": {
+        "default": "mdi:bird"
+      },
+      "last_confidence": {
+        "default": "mdi:percent"
+      },
+      "last_heard": {
+        "default": "mdi:clock-outline"
+      },
+      "sound_level": {
+        "default": "mdi:volume-high"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "default": "mdi:server-off",
+        "state": {
+          "on": "mdi:server"
+        }
+      },
+      "stream_connected": {
+        "default": "mdi:lan-disconnect",
+        "state": {
+          "on": "mdi:lan-connect"
+        }
+      },
+      "recently_active": {
+        "default": "mdi:microphone",
+        "state": {
+          "on": "mdi:microphone-message"
+        }
+      },
+      "audio_clipping": {
+        "default": "mdi:waveform",
+        "state": {
+          "on": "mdi:alert"
+        }
+      }
+    },
+    "event": {
+      "detection": {
+        "default": "mdi:bird",
+        "state_attributes": {
+          "event_type": {
+            "default": "mdi:bird",
+            "state": {
+              "new_species": "mdi:star-circle",
+              "new_this_year": "mdi:calendar-star",
+              "new_this_season": "mdi:leaf"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "get_detections": {
+      "service": "mdi:bird"
+    },
+    "get_daily_summary": {
+      "service": "mdi:calendar-today"
+    },
+    "get_species_summary": {
+      "service": "mdi:format-list-numbered"
+    }
+  }
+}
