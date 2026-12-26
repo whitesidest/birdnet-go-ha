@@ -1,0 +1,22 @@
+{
+  "card": {
+    "stats": {
+      "detections_today": "Detections today",
+      "species_today": "Species today",
+      "new_species_today": "New species today",
+      "detections_week": "Detections this week",
+      "species_week": "Species this week",
+      "species_total": "Species all time",
+      "new_species_list": "New today: {names}",
+      "trend_label": "Detections per day, last {count} days",
+      "trend_line": "{date}: {count}",
+      "trend_day": "Day",
+      "trend_count": "Detections",
+      "editor": {
+        "stats": "Numbers to show",
+        "stats_helper": "Shown in the order you pick them. Leave empty for the default four.",
+        "show_trend": "Show the 7-day trend"
+      }
+    }
+  }
+}
