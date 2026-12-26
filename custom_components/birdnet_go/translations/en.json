@@ -45,7 +45,7 @@
         "data_description": {
           "url": "Address of the BirdNET-Go web interface, including the port and any base path it is served under. Without a scheme, plain HTTP on port 8080 is assumed.",
           "verify_ssl": "Turn off only for an HTTPS server with a self-signed certificate.",
-          "password": "Leave empty to keep the current setting.",
+          "password": "Leave empty to keep the current setting. The stored password must be entered again when the scheme, host or port changes, or when certificate verification is turned off.",
           "remove_password": "Connect without a password from now on (open servers, or limited guest access). Ignored if you enter a new password."
         }
       }
@@ -58,6 +58,7 @@
       "not_birdnet_go": "The server answered, but it does not look like BirdNET-Go. Check the address and base path.",
       "invalid_auth": "The password was rejected.",
       "rate_limited": "The server is limiting sign-in attempts. Wait a minute and try again.",
+      "password_required": "Enter the password again: the stored one is only reused for the same address and port with the same or stricter certificate checks.",
       "unknown": "Unexpected error. Check the logs for details."
     },
     "abort": {

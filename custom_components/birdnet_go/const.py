@@ -50,6 +50,8 @@ MEDIA_SIGN_REUSE_HOURS = 12
 MEDIA_CACHE_BYTES = 32 * 1024 * 1024
 MEDIA_CACHE_ITEM_BYTES = 4 * 1024 * 1024
 MEDIA_CONCURRENCY = 4
+MEDIA_RELAYS = 8  # streamed media responses relayed at once, per entry
+MEDIA_WRITE_TIMEOUT = 30  # seconds one write to a media listener may take
 MEDIA_TIMEOUT = 30
 
 # Frontend

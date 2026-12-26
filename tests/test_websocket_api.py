@@ -23,7 +23,7 @@ from pytest_homeassistant_custom_component.common import (
 import voluptuous as vol
 
 from custom_components.birdnet_go.const import CONF_MIN_CONFIDENCE, DOMAIN
-from custom_components.birdnet_go.websocket_api import server_tz
+from custom_components.birdnet_go.websocket_api import Serializer, server_tz
 from tests.mock_server.server import MockBirdNet
 
 # --- contract schemas ------------------------------------------------------------
@@ -775,18 +775,34 @@ async def test_media_sign(
         "/api/birdnet_go/unknown/media/audio/1",
         "https://evil.example/api/birdnet_go/{entry}/media/audio/1",
         "/api/hassio/{entry}/media/audio/1",
+        "/api/birdnet_go/{entry}/media/audio/1%0A",
+        "/api/birdnet_go/{entry}/media/audio/1\n",
+        "/api/birdnet_go/{entry}/media/species/Corvus%20brachyrhynchos%20",
+        "/api/birdnet_go/{entry}/media/species/Empidonax%20traillii%2Falnorum",
     ],
 )
-async def test_media_sign_rejects_other_paths(
+async def test_media_sign_omits_other_paths(
     hass: HomeAssistant, init_integration: MockConfigEntry, hass_ws_client, path
 ) -> None:
+    """An invalid path is left out; the valid ones in the batch are signed."""
     client = await hass_ws_client(hass)
     good = f"/api/birdnet_go/{init_integration.entry_id}/media/audio/1"
     bad = path.format(entry=init_integration.entry_id)
-    assert (
-        await _error(client, type="birdnet_go/media/sign", paths=[good, bad])
-        == "invalid_format"
+    result = await _result(client, type="birdnet_go/media/sign", paths=[good, bad])
+    assert set(result["urls"]) == {good}
+    assert result["urls"][good].startswith(f"{good}?authSig=")
+
+
+async def test_media_sign_nothing_valid(
+    hass: HomeAssistant, init_integration: MockConfigEntry, hass_ws_client
+) -> None:
+    client = await hass_ws_client(hass)
+    result = await _result(
+        client, type="birdnet_go/media/sign", paths=["/api/hassio/x/media/audio/1"]
     )
+    assert result["urls"] == {}
+    expires = datetime.fromisoformat(result["expires_at"])
+    assert expires > dt_util.now()
 
 
 async def test_media_sign_schema(
@@ -1032,3 +1048,16 @@ async def test_past_dates_follow_daylight_saving(
     zone = server_tz(coordinator)
     assert datetime(2026, 7, 1, 6, tzinfo=zone).isoformat().endswith(summer)
     assert datetime(2026, 12, 1, 6, tzinfo=zone).isoformat().endswith("-08:00")
+
+
+async def test_species_image_is_null_for_names_the_proxy_refuses(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    serializer = Serializer.for_entry(init_integration)
+    entry_id = init_integration.entry_id
+    crow = serializer.species("Corvus brachyrhynchos", "American Crow", "amecro")
+    assert crow["image"] == (
+        f"/api/birdnet_go/{entry_id}/media/species/Corvus%20brachyrhynchos"
+    )
+    for odd in ("Empidonax traillii/alnorum", "Larus (argentatus)", "Pärus major"):
+        assert serializer.species(odd, odd, None)["image"] is None

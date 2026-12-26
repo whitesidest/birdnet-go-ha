@@ -13,7 +13,14 @@ import { noChange, nothing, type AttributePart } from "lit";
 import { AsyncDirective, PartType, directive, type PartInfo } from "lit/async-directive.js";
 import type { MediaPath } from "../types/contract";
 import type { HomeAssistant } from "../types/ha";
-import { getMediaHass, newAttempts, recoverMedia, signedUrl, type MediaAttempts } from "./media";
+import {
+  getMediaHass,
+  isNotSigned,
+  newAttempts,
+  recoverMedia,
+  signedUrl,
+  type MediaAttempts,
+} from "./media";
 
 export type MediaState = "loading" | "pending" | "loaded" | "missing" | "error";
 
@@ -82,6 +89,11 @@ class SignedSrcDirective extends AsyncDirective {
       },
       (err: unknown) => {
         if (token !== this.token) return;
+        if (isNotSigned(err)) {
+          // Nothing the server will serve: a placeholder, not an error.
+          this.emit("missing");
+          return;
+        }
         console.warn("BirdNET-Go: could not sign media path", next, err);
         this.emit("error");
       },

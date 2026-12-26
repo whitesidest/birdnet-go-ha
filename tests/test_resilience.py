@@ -345,6 +345,7 @@ class _Upstream:
 
     status = 200
     content_length = None
+    content_encoding = None
     headers: dict[str, str] = {}  # noqa: RUF012
 
     def __init__(self, content_type: str) -> None:

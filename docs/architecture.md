@@ -330,6 +330,12 @@ with `retry_after`; anything else non-2xx → `BirdNetGoResponseError`.
 - Concurrent `401`s share one reconnect (an `asyncio.Lock`). The client makes
   at most one login attempt per `LOGIN_MIN_INTERVAL` (30 s); requests inside
   that window fail with the previous error instead of logging in again.
+- If the server rejects the password on login, the client remembers that and
+  re-raises the same `BirdNetGoAuthError` on every later `401` without
+  posting the password again; only a new client (after reauth or a reload)
+  logs in again. A `429` on login holds off the next attempt for
+  `max(LOGIN_RATE_LIMIT_MIN, Retry-After)` (at least 30 s).
+- Logout is a single `POST` that does not follow redirects.
 - If the reconnect raises `BirdNetGoAuthError`, the coordinator raises
   `ConfigEntryAuthFailed`, which starts the reauth flow.
 - If the reconnect ends in a different mode than before (for example the
@@ -1410,6 +1416,8 @@ Errors use Home Assistant's envelope:
   ([§7.3](#73-push-state)); it is `null` for species not yet seen on the live
   stream since the entry loaded.
 - `media.spectrogram` and `media.audio` are `null` when `has_clip` is false.
+- `species.image` is `null` when the scientific name is not one the media
+  proxy accepts ([§11.1](#111-routes)), so the frontend shows its placeholder.
 - `verified` is `null` when the server did not send it.
 
 `SpeciesStats` (a row of any species list):
@@ -1782,10 +1790,13 @@ Turns media paths into URLs an `<img>` or `<audio>` element can load.
 }
 ```
 
-`paths` holds 1 to 100 paths. Each must match the media route of a loaded
-BirdNET-Go entry ([§11.1](#111-routes)); anything else fails the whole
-command with `invalid_format`. Signing rules are in
-[§11.2](#112-authentication-and-signing).
+`paths` holds 1 to 100 paths. Only paths that match the media route of a
+loaded BirdNET-Go entry ([§11.1](#111-routes)) are signed; any other path is
+left out of `urls` instead of failing the whole command, so one odd path
+cannot blank a card. The frontend treats a missing path as missing media
+(placeholder), not as an error. A request outside the schema (no paths, more
+than 100, a path over 512 characters) still fails with `invalid_format`.
+Signing rules are in [§11.2](#112-authentication-and-signing).
 
 ## 11. Media proxy
 
@@ -1800,9 +1811,15 @@ One `HomeAssistantView` in `http.py`, name `api:birdnet_go:media`,
 
 | `kind` | `ident` | Valid `ident` | Upstream request |
 |---|---|---|---|
-| `species` | scientific name, URL-encoded | 1–100 characters matching `^[A-Za-z][A-Za-z0-9 .'×-]*$` after decoding | `GET /api/v2/media/image/{name}` |
+| `species` | scientific name, URL-encoded | 1–100 characters matching `^[A-Za-z][A-Za-z0-9 .'×-]*$` after decoding, with no leading or trailing space | `GET /api/v2/media/image/{name}` |
 | `spectrogram` | detection id | `^[1-9][0-9]{0,17}$` | `GET /api/v2/spectrogram/{id}` |
 | `audio` | detection id | `^[1-9][0-9]{0,17}$` | `GET /api/v2/media/audio?id={id}` |
+
+Every pattern is applied with `re.fullmatch` (Python's `$` also matches
+before a trailing newline). Runs of spaces inside a species name are
+collapsed to one, and that normalised name is both the cache key and the name
+sent upstream. `species_image_path_or_none()` returns `None` for a name that
+would fail this check; the serializer uses it for `species.image`.
 
 `http.py` exports the only functions that build these paths:
 
@@ -1868,7 +1885,10 @@ Every response carries `X-Content-Type-Options: nosniff` and
 
 Audio is streamed, never buffered whole. The request's `Range` header is
 forwarded, and upstream `206`, `Content-Range`, `Accept-Ranges` and
-`Content-Length` are passed back, so seeking works.
+`Content-Length` are passed back, so seeking works. Media requests send
+`Accept-Encoding: identity`; if upstream compresses the body anyway, aiohttp
+decodes it and the proxy drops `Content-Length` and `Content-Range`, which
+describe the encoded bytes.
 
 ### 11.4 Cache
 
@@ -1883,6 +1903,10 @@ A process-wide LRU in `http.py` for `species` and `spectrogram` bodies:
   `MEDIA_CONCURRENCY` (4) upstream media requests run per entry. A streamed
   response gives up its slot once the upstream headers arrive, and audio has no
   total timeout (only a stall ends it), so slow listeners block nothing;
+- at most `MEDIA_RELAYS` (8) streamed responses are relayed at once per
+  entry; when all are busy the proxy answers `503` with `Retry-After: 5`, and
+  each write to the listener must finish within `MEDIA_WRITE_TIMEOUT` (30 s)
+  or the connection is dropped;
 - entries are dropped when their config entry unloads.
 
 The cache serves the proxy view only. Image entities fetch through the
@@ -3237,6 +3261,7 @@ STREAM_BACKOFF_MAX = 300
 STREAM_READ_TIMEOUT = 90
 LIVE_LEVELS_INTERVAL = 0.5
 LOGIN_MIN_INTERVAL = 30
+LOGIN_RATE_LIMIT_MIN = 30
 
 # Media proxy
 MEDIA_SIGN_HOURS = 24
@@ -3244,6 +3269,8 @@ MEDIA_SIGN_REUSE_HOURS = 12
 MEDIA_CACHE_BYTES = 32 * 1024 * 1024
 MEDIA_CACHE_ITEM_BYTES = 4 * 1024 * 1024
 MEDIA_CONCURRENCY = 4
+MEDIA_RELAYS = 8
+MEDIA_WRITE_TIMEOUT = 30
 MEDIA_TIMEOUT = 30
 
 # Frontend

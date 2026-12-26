@@ -7,6 +7,35 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Security
+
+- After BirdNET-Go rejects the stored password, the integration no longer
+  posts it again on every expired session; it waits for reauth or a reload.
+  A rate-limited login (`429`) now waits at least 30 seconds, or longer if the
+  server asks.
+- Logout no longer follows redirects, so the session cookie cannot be sent on
+  to another host.
+- Reconfigure reuses the stored password only for the same scheme, host and
+  port, and only if certificate verification is not being turned off;
+  otherwise it asks for the password again.
+- The media proxy caps concurrent audio relays per server (8; further requests
+  get `503` with `Retry-After`) and drops listeners that stall for 30 seconds.
+- Media identifiers are validated with full matches: a trailing newline or
+  surrounding spaces are refused, and species names are normalised before
+  caching.
+- Releases: the build runs in a read-only job, only a separate publish job can
+  write, every GitHub Action is pinned to a commit SHA, and the release zip
+  carries a build provenance attestation. Vitest is updated to 4.1 to clear
+  the npm audit advisories.
+
+### Fixed
+
+- `birdnet_go/media/sign` signs the valid paths of a batch and leaves out the
+  invalid ones instead of failing the whole request; species whose names the
+  proxy would refuse get `image: null` and show the placeholder.
+- Media requests ask for uncompressed responses, and a compressed body is no
+  longer relayed with the compressed `Content-Length` or `Content-Range`.
+
 ## [1.0.0b1] - 2026-12-26
 
 First beta of 1.0, a full refresh of the integration. **Read "Breaking changes"

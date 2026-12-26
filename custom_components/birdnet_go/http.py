@@ -45,6 +45,8 @@ from .const import (
     MEDIA_CACHE_BYTES,
     MEDIA_CACHE_ITEM_BYTES,
     MEDIA_CONCURRENCY,
+    MEDIA_RELAYS,
+    MEDIA_WRITE_TIMEOUT,
 )
 
 if TYPE_CHECKING:
@@ -56,14 +58,16 @@ _LOGGER = logging.getLogger(__name__)
 MEDIA_URL: Final = "/api/birdnet_go/{entry_id}/media/{kind}/{ident}"
 MEDIA_PREFIX: Final = "/api/birdnet_go/"
 
-SPECIES_NAME = re.compile("^[A-Za-z][A-Za-z0-9 .'\u00d7-]*$")
+# Always applied with fullmatch(): ``$`` would also accept a trailing newline.
+SPECIES_NAME = re.compile("[A-Za-z][A-Za-z0-9 .'\u00d7-]*")
 SPECIES_NAME_MAX = 100
-DETECTION_ID = re.compile(r"^[1-9][0-9]{0,17}$")
+DETECTION_ID = re.compile(r"[1-9][0-9]{0,17}")
+_SPACES = re.compile(" {2,}")
 
 # Unsigned media paths, as produced by species_image_path() and media_paths().
 MEDIA_PATH = re.compile(
-    r"^/api/birdnet_go/(?P<entry_id>[A-Za-z0-9_]{1,64})/media/"
-    r"(?P<kind>species|spectrogram|audio)/(?P<ident>[^/?#]+)$"
+    r"/api/birdnet_go/(?P<entry_id>[A-Za-z0-9_]{1,64})/media/"
+    r"(?P<kind>species|spectrogram|audio)/(?P<ident>[^/?#\s]+)"
 )
 
 CONTENT_TYPES: Final[dict[MediaKind, frozenset[str]]] = {
@@ -101,6 +105,8 @@ SECURITY_HEADERS: Final = {
 }
 DEFAULT_RETRY_AFTER: Final = 5
 PASS_THROUGH_HEADERS: Final = ("Content-Range", "Accept-Ranges")
+# Describe the encoded body; wrong once aiohttp has decoded it.
+ENCODED_LENGTH_HEADERS: Final = frozenset({"Content-Range"})
 
 DATA_MEDIA: HassKey[MediaCache] = HassKey(f"{DOMAIN}_media")
 
@@ -120,6 +126,13 @@ def species_image_path(entry_id: str, scientific_name: str) -> str:
     return f"{MEDIA_PREFIX}{entry_id}/media/species/{quote(scientific_name, safe='')}"
 
 
+def species_image_path_or_none(entry_id: str, scientific_name: str) -> str | None:
+    """Proxy path of a species image; ``None`` if the proxy would refuse it."""
+    if validate_ident(MediaKind.SPECIES_IMAGE, scientific_name) is None:
+        return None
+    return species_image_path(entry_id, scientific_name)
+
+
 def media_paths(entry_id: str, detection: Detection) -> DetectionMediaPaths:
     """Proxy paths of a detection's media."""
     if not detection.has_clip:
@@ -131,16 +144,24 @@ def media_paths(entry_id: str, detection: Detection) -> DetectionMediaPaths:
 
 
 def validate_ident(kind: str, ident: str) -> tuple[MediaKind, str] | None:
-    """The media kind and the decoded, validated ident; ``None`` if invalid."""
+    """The media kind and the decoded, validated ident; ``None`` if invalid.
+
+    A species name comes back normalised (runs of spaces collapsed), so every
+    spelling the proxy accepts maps to one cache key and one upstream request.
+    """
     try:
         media_kind = MediaKind(kind)
     except ValueError:
         return None
     if media_kind is MediaKind.SPECIES_IMAGE:
-        if 1 <= len(ident) <= SPECIES_NAME_MAX and SPECIES_NAME.match(ident):
-            return media_kind, ident
+        if (
+            1 <= len(ident) <= SPECIES_NAME_MAX
+            and ident == ident.strip()
+            and SPECIES_NAME.fullmatch(ident)
+        ):
+            return media_kind, _SPACES.sub(" ", ident)
         return None
-    if DETECTION_ID.match(ident):
+    if DETECTION_ID.fullmatch(ident):
         return media_kind, ident
     return None
 
@@ -153,7 +174,7 @@ class ParsedMediaPath(NamedTuple):
 
 def parse_media_path(path: str) -> ParsedMediaPath | None:
     """Split an unsigned media path; ``None`` unless every part is valid."""
-    match = MEDIA_PATH.match(path)
+    match = MEDIA_PATH.fullmatch(path)
     if match is None:
         return None
     valid = validate_ident(match["kind"], unquote(match["ident"]))
@@ -203,6 +224,7 @@ class MediaCache:
         default_factory=dict
     )
     semaphores: dict[str, asyncio.Semaphore] = field(default_factory=dict)
+    relays: dict[str, asyncio.Semaphore] = field(default_factory=dict)
     hooked: set[str] = field(default_factory=set)
 
     def get(self, key: CacheKey) -> CachedMedia | None:
@@ -234,19 +256,32 @@ class MediaCache:
         for key in [k for k in self.items if k[0] == entry_id]:
             self._drop(key)
         self.semaphores.pop(entry_id, None)
+        self.relays.pop(entry_id, None)
         self.hooked.discard(entry_id)
 
-    def semaphore(self, entry: BirdNetGoConfigEntry) -> asyncio.Semaphore:
-        """At most ``MEDIA_CONCURRENCY`` upstream requests per entry."""
+    def _hook(self, entry: BirdNetGoConfigEntry) -> str:
         entry_id = entry.entry_id
         if entry_id not in self.hooked:
             # Dropped again when the entry unloads (§11.4).
             self.hooked.add(entry_id)
             entry.async_on_unload(lambda: self.drop_entry(entry_id))
+        return entry_id
+
+    def semaphore(self, entry: BirdNetGoConfigEntry) -> asyncio.Semaphore:
+        """At most ``MEDIA_CONCURRENCY`` upstream requests per entry."""
+        entry_id = self._hook(entry)
         semaphore = self.semaphores.get(entry_id)
         if semaphore is None:
             semaphore = self.semaphores[entry_id] = asyncio.Semaphore(MEDIA_CONCURRENCY)
         return semaphore
+
+    def relay_slots(self, entry: BirdNetGoConfigEntry) -> asyncio.Semaphore:
+        """At most ``MEDIA_RELAYS`` streamed responses relayed at once per entry."""
+        entry_id = self._hook(entry)
+        slots = self.relays.get(entry_id)
+        if slots is None:
+            slots = self.relays[entry_id] = asyncio.Semaphore(MEDIA_RELAYS)
+        return slots
 
 
 def media_cache(hass: HomeAssistant) -> MediaCache:
@@ -314,10 +349,9 @@ class MediaProxyView(HomeAssistantView):
             return _error(400)
         media_kind, name = valid
         cache = media_cache(hass)
-        semaphore = cache.semaphore(entry)
         try:
             if media_kind is MediaKind.AUDIO:
-                return await self._stream(request, entry, media_kind, name, semaphore)
+                return await self._stream(request, entry, media_kind, name, cache)
             return await self._cached(request, entry, media_kind, name, cache)
         except BirdNetGoError as err:
             return _upstream_error(err)
@@ -341,9 +375,7 @@ class MediaProxyView(HomeAssistantView):
                 item = await asyncio.shield(future)
         if item is None:
             # Too large to cache: stream it without the cache.
-            return await self._stream(
-                request, entry, kind, ident, cache.semaphore(entry)
-            )
+            return await self._stream(request, entry, kind, ident, cache)
         return web.Response(
             body=item.body,
             content_type=item.content_type,
@@ -414,15 +446,20 @@ class MediaProxyView(HomeAssistantView):
         entry: BirdNetGoConfigEntry,
         kind: MediaKind,
         ident: str,
-        semaphore: asyncio.Semaphore,
+        cache: MediaCache,
     ) -> web.StreamResponse:
         """Stream the body through, forwarding ``Range`` for audio."""
+        relay_slots = cache.relay_slots(entry)
+        if relay_slots.locked():
+            # Every relay slot is busy: ask the player to come back rather
+            # than queue behind listeners that may be slow.
+            return _error(503, headers={"Retry-After": str(DEFAULT_RETRY_AFTER)})
         client = entry.runtime_data.client
         range_header = request.headers.get("Range") if kind is MediaKind.AUDIO else None
-        async with AsyncExitStack() as stack:
-            # The slot covers the wait for upstream's headers only: a slow
-            # listener must not keep others (and every image) waiting.
-            async with semaphore:
+        async with relay_slots, AsyncExitStack() as stack:
+            # The upstream slot covers the wait for upstream's headers only: a
+            # slow listener must not keep others (and every image) waiting.
+            async with cache.semaphore(entry):
                 upstream = await stack.enter_async_context(
                     client.media(kind, ident, range_header=range_header)
                 )
@@ -437,24 +474,37 @@ class MediaProxyView(HomeAssistantView):
             return _error(502)
         status = 206 if upstream.status == 206 else 200
         headers = {**SECURITY_HEADERS, "Cache-Control": CACHE_CONTROL[kind]}
+        # The client asks for identity encoding; if upstream compresses anyway,
+        # the chunks are decoded and its lengths and ranges no longer apply.
+        encoded = upstream.content_encoding is not None
         headers.update(
             {
                 name: upstream.headers[name]
                 for name in PASS_THROUGH_HEADERS
                 if name in upstream.headers
+                and not (encoded and name in ENCODED_LENGTH_HEADERS)
             }
         )
         response = web.StreamResponse(status=status, headers=headers)
         response.content_type = content_type
-        if upstream.content_length is not None:
+        if upstream.content_length is not None and not encoded:
             response.content_length = upstream.content_length
         await response.prepare(request)
         try:
             async for chunk in upstream.iter_chunks():
-                await response.write(chunk)
+                # A listener that stops reading must not hold the relay open.
+                async with asyncio.timeout(MEDIA_WRITE_TIMEOUT):
+                    await response.write(chunk)
         except BirdNetGoError as err:
             # Headers are gone; all that is left is to cut the body short.
             _LOGGER.debug("Media stream interrupted: %s", err)
+            return response
+        except TimeoutError:
+            _LOGGER.debug("Media listener stalled for %s s", MEDIA_WRITE_TIMEOUT)
+            # Drop the connection: finishing the response would wait on the
+            # same stalled listener.
+            if request.transport is not None:
+                request.transport.abort()
             return response
         await response.write_eof()
         return response
