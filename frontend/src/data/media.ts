@@ -17,6 +17,13 @@ import { callCommand, entryIdOfPath } from "./commands";
 export const RESIGN_MARGIN_MS = 5 * 60_000;
 /** The command accepts at most this many paths. */
 export const MAX_PATHS_PER_SIGN = 100;
+/** Error code a path is rejected with when the server would not sign it. */
+export const NOT_SIGNED = "not_signed";
+
+/** Whether `err` says the server left the path out of a sign response. */
+export function isNotSigned(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === NOT_SIGNED;
+}
 
 interface CachedUrl {
   url: string;
@@ -131,7 +138,8 @@ async function signChunk(
         media.cache.set(path, { url, validUntil });
         for (const w of waiters) w.resolve(url);
       } else {
-        const err = { code: "unknown_error", message: `No signed URL for ${path}` };
+        // Left out by the server: not a path it will ever serve (§10.9).
+        const err = { code: NOT_SIGNED, message: `No signed URL for ${path}` };
         for (const w of waiters) w.reject(err);
       }
     }

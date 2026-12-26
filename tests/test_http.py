@@ -7,19 +7,27 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from unittest.mock import patch
 
+import aiohttp
+from aiohttp import web
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.birdnet_go.api import Detection, MediaKind
-from custom_components.birdnet_go.const import DOMAIN, MEDIA_CONCURRENCY
+from custom_components.birdnet_go.const import (
+    DOMAIN,
+    MEDIA_CONCURRENCY,
+    MEDIA_RELAYS,
+)
 from custom_components.birdnet_go.http import (
     CONTENT_TYPES,
     DATA_MEDIA,
     media_paths,
     parse_media_path,
     species_image_path,
+    species_image_path_or_none,
+    validate_ident,
 )
 from tests.mock_server import media
 from tests.mock_server.server import MockBirdNet
@@ -85,6 +93,13 @@ def test_path_builders() -> None:
         ("/api/birdnet_go/e1/media/video/1", False),
         ("/api/birdnet_go/e1/media/audio/1/extra", False),
         ("/api/birdnet_go/../media/audio/1", False),
+        # A trailing newline must not slip past "$" (security review L6).
+        ("/api/birdnet_go/e1/media/audio/123%0A", False),
+        ("/api/birdnet_go/e1/media/audio/123\n", False),
+        ("/api/birdnet_go/e1/media/species/Turdus%20merula%0A", False),
+        ("/api/birdnet_go/e1/media/species/Turdus%20merula%20", False),
+        ("/api/birdnet_go/e1/media/species/%20Turdus%20merula", False),
+        ("/api/birdnet_go/e1\n/media/audio/1", False),
     ],
 )
 def test_parse_media_path(path: str, valid: bool) -> None:
@@ -432,6 +447,7 @@ async def test_slow_audio_listeners_do_not_starve_other_media(
         status = 200
         content_type = "audio/wav"
         content_length = None
+        content_encoding = None
         headers: dict[str, str] = {}  # noqa: RUF012
 
         async def iter_chunks(self):
@@ -471,3 +487,175 @@ async def test_unsatisfiable_range_is_passed_through(
     response = await client.get(path, headers={"Range": "bytes=99999999-"})
     assert response.status == 416
     assert response.headers["Content-Range"] == f"bytes */{len(media.wav())}"
+
+
+# --- security review (D4) ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "ident", "expected"),
+    [
+        ("audio", "123", "123"),
+        ("audio", "123\n", None),
+        ("species", "Turdus merula", "Turdus merula"),
+        ("species", "Turdus  merula", "Turdus merula"),
+        ("species", "Turdus merula\n", None),
+        ("species", "Turdus merula ", None),
+        ("species", " Turdus merula", None),
+    ],
+)
+def test_validate_ident_is_anchored_and_normalised(
+    kind: str, ident: str, expected: str | None
+) -> None:
+    valid = validate_ident(kind, ident)
+    assert (valid[1] if valid else None) == expected
+
+
+def test_species_image_path_or_none() -> None:
+    assert species_image_path_or_none("e1", CROW) == species_image_path("e1", CROW)
+    for odd in ("Empidonax traillii/alnorum", "Larus (argentatus)", "Pärus major"):
+        assert species_image_path_or_none("e1", odd) is None
+
+
+async def test_whitespace_variants_are_refused_and_share_a_cache_key(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_birdnet: MockBirdNet,
+    hass_client,
+) -> None:
+    client = await hass_client()
+    base = f"/api/birdnet_go/{init_integration.entry_id}/media/species/"
+    for suffix in ("%20", "%20%20", "%0A"):
+        response = await client.get(f"{base}Corvus%20brachyrhynchos{suffix}")
+        assert response.status == 400
+    detection = _detection_id(mock_birdnet)
+    response = await client.get(
+        f"/api/birdnet_go/{init_integration.entry_id}/media/spectrogram/{detection}%0A"
+    )
+    assert response.status == 400
+    for name in ("Corvus%20brachyrhynchos", "Corvus%20%20brachyrhynchos"):
+        assert (await client.get(base + name)).status == 200
+    assert len(_media_requests(mock_birdnet, "/media/image/")) == 1
+    keys = [key[1:] for key in hass.data[DATA_MEDIA].items]
+    assert keys == [("species", CROW)]
+
+
+def _fake_media(upstream):
+    @asynccontextmanager
+    async def media_of(kind, ident, **kwargs):
+        yield upstream
+
+    return media_of
+
+
+class _Audio:
+    status = 200
+    content_type = "audio/wav"
+    content_length = None
+    content_encoding = None
+    headers: dict[str, str] = {}  # noqa: RUF012
+
+    def __init__(self, release: asyncio.Event | None = None) -> None:
+        self.release = release
+
+    async def iter_chunks(self):
+        yield b"RIFF"
+        if self.release is not None:
+            await self.release.wait()
+
+
+async def test_audio_relays_are_capped(
+    hass: HomeAssistant, init_integration: MockConfigEntry, hass_client
+) -> None:
+    release = asyncio.Event()
+    client = await hass_client()
+    api = init_integration.runtime_data.client
+    with patch.object(api, "media", _fake_media(_Audio(release))):
+        listeners = [
+            await client.get(_path(init_integration, "audio", 1))
+            for _ in range(MEDIA_RELAYS)
+        ]
+        assert all(listener.status == 200 for listener in listeners)
+        refused = await client.get(_path(init_integration, "audio", 1))
+        assert refused.status == 503
+        assert refused.headers["Retry-After"] == "5"
+        assert refused.headers["Cache-Control"] == "no-store"
+        release.set()
+        for listener in listeners:
+            assert await listener.read() == b"RIFF"
+        # The slots are free again.
+        again = await client.get(_path(init_integration, "audio", 1))
+        assert again.status == 200
+        assert await again.read() == b"RIFF"
+
+
+async def test_stalled_listener_is_cut_off(
+    hass: HomeAssistant, init_integration: MockConfigEntry, hass_client
+) -> None:
+    client = await hass_client()
+    api = init_integration.runtime_data.client
+    real_write = web.StreamResponse.write
+    stalled = asyncio.Event()
+
+    async def write(self, data):
+        if data == b"RIFF":
+            stalled.set()
+            await asyncio.Event().wait()  # a listener that never reads
+        return await real_write(self, data)
+
+    with (
+        patch.object(api, "media", _fake_media(_Audio())),
+        patch("custom_components.birdnet_go.http.MEDIA_WRITE_TIMEOUT", 0.05),
+        patch.object(web.StreamResponse, "write", write),
+    ):
+        response = await client.get(_path(init_integration, "audio", 1))
+        assert response.status == 200
+        with pytest.raises(aiohttp.ClientError):  # the connection is dropped
+            await response.read()
+    assert stalled.is_set()
+    slots = hass.data[DATA_MEDIA].relays[init_integration.entry_id]
+    assert not slots.locked()
+    assert slots._value == MEDIA_RELAYS
+
+
+async def test_decoded_body_drops_upstream_lengths(
+    hass: HomeAssistant, init_integration: MockConfigEntry, hass_client
+) -> None:
+    class Gzipped(_Audio):
+        status = 206
+        content_length = 10  # the compressed size
+        content_encoding = "gzip"
+        headers = {  # noqa: RUF012
+            "Content-Range": "bytes 0-9/10",
+            "Accept-Ranges": "bytes",
+        }
+
+        async def iter_chunks(self):
+            yield b"R" * 100
+
+    client = await hass_client()
+    api = init_integration.runtime_data.client
+    with patch.object(api, "media", _fake_media(Gzipped())):
+        response = await client.get(_path(init_integration, "audio", 1))
+        assert await response.read() == b"R" * 100
+    assert response.headers.get("Content-Length") != "10"
+    assert "Content-Range" not in response.headers
+    assert "Content-Encoding" not in response.headers
+
+
+async def test_lengths_pass_through_without_encoding(
+    hass: HomeAssistant, init_integration: MockConfigEntry, hass_client
+) -> None:
+    class Plain(_Audio):
+        status = 206
+        content_length = 4
+        headers = {"Content-Range": "bytes 0-3/10"}  # noqa: RUF012
+
+    client = await hass_client()
+    api = init_integration.runtime_data.client
+    with patch.object(api, "media", _fake_media(Plain())):
+        response = await client.get(_path(init_integration, "audio", 1))
+        assert await response.read() == b"RIFF"
+    assert response.status == 206
+    assert response.headers["Content-Length"] == "4"
+    assert response.headers["Content-Range"] == "bytes 0-3/10"

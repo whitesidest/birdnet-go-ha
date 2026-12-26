@@ -28,6 +28,7 @@ from custom_components.birdnet_go.api import (
 )
 from custom_components.birdnet_go.config_flow import (
     InvalidURL,
+    may_reuse_password,
     normalize_url,
     unique_id_from_url,
 )
@@ -571,13 +572,100 @@ async def test_reconfigure_prefills(
 async def test_reconfigure_blank_password_keeps_the_stored_one(
     hass: HomeAssistant, mock_birdnet: MockBirdNet, mock_setup_entry: AsyncMock
 ) -> None:
+    entry = _entry(
+        hass,
+        mock_birdnet,
+        **{CONF_PASSWORD: mock_birdnet.password, CONF_VERIFY_SSL: False},
+    )
+    result = await _reconfigure(
+        hass, entry, **{CONF_URL: mock_birdnet.url, CONF_VERIFY_SSL: True}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_PASSWORD] == mock_birdnet.password
+    assert entry.data[CONF_VERIFY_SSL] is True
+
+
+@pytest.mark.parametrize(
+    ("old", "old_verify", "new", "new_verify", "allowed"),
+    [
+        (
+            "http://birdnet.example:8080",
+            True,
+            "http://birdnet.example:8080",
+            True,
+            True,
+        ),
+        (
+            "http://birdnet.example:8080",
+            True,
+            "http://BIRDNET.example:8080/x",
+            True,
+            True,
+        ),
+        (
+            "http://birdnet.example:8080",
+            False,
+            "http://birdnet.example:8080",
+            True,
+            True,
+        ),
+        ("https://birdnet.example", True, "https://birdnet.example:443", True, True),
+        ("https://birdnet.example", True, "http://birdnet.example:443", True, False),
+        ("https://birdnet.example", True, "https://birdnet.example", False, False),
+        (
+            "http://birdnet.example:8080",
+            True,
+            "http://birdnet.example:8081",
+            True,
+            False,
+        ),
+        ("http://birdnet.example:8080", True, "http://192.0.2.9:8080", True, False),
+    ],
+)
+def test_may_reuse_password(
+    old: str, old_verify: bool, new: str, new_verify: bool, allowed: bool
+) -> None:
+    assert may_reuse_password(old, old_verify, new, new_verify) is allowed
+
+
+@pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)
+async def test_reconfigure_stored_password_does_not_follow_a_new_host(
+    hass: HomeAssistant, mock_birdnet: MockBirdNet, mock_setup_entry: AsyncMock
+) -> None:
+    """Pointing the entry elsewhere requires the password to be typed again."""
+    entry = _entry(hass, mock_birdnet, **{CONF_PASSWORD: mock_birdnet.password})
+    hass.config_entries.async_update_entry(
+        entry,
+        unique_id="192.0.2.1:8080",
+        data={**entry.data, CONF_URL: "http://192.0.2.1:8080"},
+    )
+    before = len(mock_birdnet.requests)
+    result = await _reconfigure(hass, entry, **{CONF_URL: mock_birdnet.url})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_PASSWORD: "password_required"}
+    # Nothing was sent to the new address.
+    assert len(mock_birdnet.requests) == before
+    assert entry.data[CONF_URL] == "http://192.0.2.1:8080"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_URL: mock_birdnet.url, CONF_PASSWORD: mock_birdnet.password},
+    )
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_URL] == mock_birdnet.url
+
+
+@pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)
+async def test_reconfigure_turning_off_verification_requires_the_password(
+    hass: HomeAssistant, mock_birdnet: MockBirdNet
+) -> None:
     entry = _entry(hass, mock_birdnet, **{CONF_PASSWORD: mock_birdnet.password})
     result = await _reconfigure(
         hass, entry, **{CONF_URL: mock_birdnet.url, CONF_VERIFY_SSL: False}
     )
-    assert result["reason"] == "reconfigure_successful"
-    assert entry.data[CONF_PASSWORD] == mock_birdnet.password
-    assert entry.data[CONF_VERIFY_SSL] is False
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_PASSWORD: "password_required"}
+    assert entry.data[CONF_VERIFY_SSL] is True
 
 
 @pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)

@@ -93,8 +93,11 @@ export interface Species {
   common_name: string;
   /** eBird species code, e.g. `amecro`. */
   species_code: string | null;
-  /** Species photo through the media proxy. */
-  image: MediaPath;
+  /**
+   * Species photo through the media proxy; `null` when the scientific name is
+   * one the proxy refuses (§11.1), so there is nothing to load.
+   */
+  image: MediaPath | null;
   image_credit: ImageCredit | null;
 }
 
@@ -501,8 +504,11 @@ export interface MediaSignRequest extends EntryScoped {
 }
 
 export interface MediaSignResponse {
-  /** Signed, same-origin URL for each requested path. */
-  urls: Record<MediaPath, string>;
+  /**
+   * Signed, same-origin URL for each requested path. A path that is not a
+   * media path of a loaded entry is left out rather than failing the batch.
+   */
+  urls: Partial<Record<MediaPath, string>>;
   /** The earliest expiry among `urls`. Sign again before this time. */
   expires_at: ISODateTime;
 }

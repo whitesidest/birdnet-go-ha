@@ -65,7 +65,12 @@ from .const import (
     SOURCE_ACTIVE_WINDOW,
 )
 from .coordinator import AudioLevel, BirdNetGoCoordinator, CoordinatorData
-from .http import loaded_entry, media_paths, parse_media_path, species_image_path
+from .http import (
+    loaded_entry,
+    media_paths,
+    parse_media_path,
+    species_image_path_or_none,
+)
 from .runtime import BirdNetGoConfigEntry
 from .sources import Source, source_device_identifier
 
@@ -204,7 +209,7 @@ class Serializer:
             "scientific_name": scientific_name,
             "common_name": common_name,
             "species_code": species_code,
-            "image": species_image_path(self.entry_id, scientific_name),
+            "image": species_image_path_or_none(self.entry_id, scientific_name),
             "image_credit": None
             if credit is None
             else {
@@ -1243,17 +1248,18 @@ DATA_SIGNED: HassKey[SignCache] = HassKey(f"{DOMAIN}_signed")
 def ws_media_sign(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: Json
 ) -> None:
-    """Signed URLs for media paths (§10.9, §11.2)."""
-    paths: list[str] = msg["paths"]
-    for path in paths:
+    """Signed URLs for media paths (§10.9, §11.2).
+
+    Paths that are not media paths of a loaded entry are left out of ``urls``
+    rather than failing the batch, so one odd path cannot blank a whole card.
+    """
+    paths: list[str] = []
+    for path in dict.fromkeys(msg["paths"]):
         parsed = parse_media_path(path)
         if parsed is None or loaded_entry(hass, parsed.entry_id) is None:
-            connection.send_error(
-                msg["id"],
-                websocket_api.ERR_INVALID_FORMAT,
-                f"Not a media path of a loaded BirdNET-Go entry: {path[:120]}",
-            )
-            return
+            _LOGGER.debug("Not signing %r: not a media path of a loaded entry", path)
+            continue
+        paths.append(path)
 
     cache = hass.data.get(DATA_SIGNED)
     if cache is None:
@@ -1283,7 +1289,8 @@ def ws_media_sign(
                 cache.items.popitem(last=False)
         urls[path] = url
         earliest = expires if earliest is None or expires < earliest else earliest
-    assert earliest is not None
+    if earliest is None:
+        earliest = now + lifetime  # nothing signed
     connection.send_result(
         msg["id"],
         {"urls": urls, "expires_at": dt_util.as_local(earliest).isoformat()},

@@ -57,6 +57,21 @@ describe("signedSrc", () => {
     expect(h.img().hasAttribute("src")).toBe(false);
   });
 
+  it("reports missing, without a warning, for a path the server will not sign", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const hass = {
+      connection: {},
+      callWS: () => Promise.resolve({ urls: {}, expires_at: new Date(Date.now() + 3600_000).toISOString() }),
+    } as unknown as HomeAssistant;
+    const h = harness();
+    h.show(PATH, hass);
+    await flush();
+    expect(h.img().hasAttribute("src")).toBe(false);
+    expect(h.states).toEqual(["loading", "missing"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("reports missing for a 404", async () => {
     vi.useFakeTimers();
     stubStatus(404);

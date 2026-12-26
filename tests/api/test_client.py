@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from datetime import date, timedelta
+import gzip
+import time
 from typing import Any
 from unittest.mock import patch
 
@@ -19,6 +21,7 @@ from custom_components.birdnet_go.api import (
     BirdNetGoClient,
     BirdNetGoConnectionError,
     BirdNetGoNotFoundError,
+    BirdNetGoRateLimitError,
     BirdNetGoResponseError,
     DetectionQuery,
     DetectionStreamEvent,
@@ -630,3 +633,172 @@ async def test_audio_longer_than_the_media_timeout_is_not_cut_off(
         async with client.media(MediaKind.AUDIO, 1) as response:
             body = b"".join([chunk async for chunk in response.iter_chunks()])
     assert body == b"x" * 6
+
+
+# --- security review (D4) ----------------------------------------------------
+
+
+@pytest.mark.parametrize("mock_birdnet", ["private"], indirect=True)
+async def test_rejected_password_is_never_posted_again(
+    mock_birdnet: MockBirdNet, make_client: MakeClient
+) -> None:
+    """After the server rejects the password, the client stops logging in."""
+    client = make_client(password=mock_birdnet.password)
+    await client.async_connect()
+    mock_birdnet.config.password = "changed"
+    mock_birdnet.expire_sessions()
+    with pytest.raises(BirdNetGoAuthError):
+        await client.health()
+    assert _logins(mock_birdnet) == 2
+    # Even once the re-login interval has passed, the stale password stays put.
+    client.login_min_interval = 0
+    for _ in range(5):
+        with pytest.raises(BirdNetGoAuthError):
+            await client.health()
+        with pytest.raises(BirdNetGoAuthError):
+            async with client.media(MediaKind.SPECTROGRAM, 1):
+                pass
+    assert _logins(mock_birdnet) == 2
+    # A new client (built after reauth or a reload) logs in again.
+    fresh = make_client(password="changed")
+    await fresh.async_connect()
+    assert _logins(mock_birdnet) == 3
+
+
+async def _config(request: web.Request) -> web.Response:
+    """``/app/config`` of a private server with password sign-in."""
+    return web.json_response(
+        {
+            "version": "x",
+            "csrfToken": "t",
+            "security": {
+                "enabled": True,
+                "accessAllowed": False,
+                "privateMode": True,
+                "authConfig": {"basicEnabled": True},
+            },
+        }
+    )
+
+
+def _private_app(login_429: dict[str, str]) -> tuple[web.Application, list[str]]:
+    """Signs in once, then answers 401 to health and 429 to every later login."""
+    logins: list[str] = []
+
+    async def login(request: web.Request) -> web.Response:
+        logins.append(request.path)
+        if len(logins) > 1:
+            return web.json_response({}, status=429, headers=login_429)
+        return web.json_response({"success": True})
+
+    async def health(request: web.Request) -> web.Response:
+        return web.json_response({}, status=401)
+
+    app = web.Application()
+    app.router.add_get("/api/v2/app/config", _config)
+    app.router.add_post("/api/v2/auth/login", login)
+    app.router.add_get("/api/v2/health", health)
+    return app, logins
+
+
+@pytest.mark.parametrize(
+    ("headers", "wait"),
+    [({}, 30.0), ({"Retry-After": "1"}, 30.0), ({"Retry-After": "120"}, 120.0)],
+)
+async def test_rate_limited_login_backs_off(
+    stub_server,
+    http_session: aiohttp.ClientSession,
+    headers: dict[str, str],
+    wait: float,
+) -> None:
+    app, logins = _private_app(headers)
+    client = BirdNetGoClient(http_session, await stub_server(app), password="pw")
+    await client.async_connect()
+    client.login_min_interval = 0
+    with pytest.raises(BirdNetGoRateLimitError):
+        await client.health()
+    assert len(logins) == 2
+    # max(30 s, Retry-After) must pass before the next attempt.
+    assert client._rate_limited_until is not None
+    remaining = client._rate_limited_until - time.monotonic()
+    assert wait - 1 < remaining <= wait
+    for _ in range(3):
+        with pytest.raises(BirdNetGoRateLimitError):
+            await client.health()
+    assert len(logins) == 2
+    # Once the wait is over, it tries again.
+    client._rate_limited_until = time.monotonic() - 1
+    with pytest.raises(BirdNetGoRateLimitError):
+        await client.health()
+    assert len(logins) == 3
+
+
+async def test_logout_does_not_follow_redirects(
+    stub_server, http_session: aiohttp.ClientSession
+) -> None:
+    followed: list[str] = []
+
+    async def elsewhere(request: web.Request) -> web.Response:
+        followed.append(request.path)
+        return web.Response()
+
+    other = web.Application()
+    other.router.add_route("*", "/{tail:.*}", elsewhere)
+    target = await stub_server(other)
+
+    async def login(request: web.Request) -> web.Response:
+        return web.json_response(
+            {"success": True, "redirectUrl": "/api/v2/auth/callback?code=x"}
+        )
+
+    async def callback(request: web.Request) -> web.Response:
+        return web.Response()
+
+    async def logout(request: web.Request) -> web.Response:
+        return web.Response(status=307, headers={"Location": f"{target}/steal"})
+
+    app = web.Application()
+    app.router.add_get("/api/v2/app/config", _config)
+    app.router.add_post("/api/v2/auth/login", login)
+    app.router.add_get("/api/v2/auth/callback", callback)
+    app.router.add_post("/api/v2/auth/logout", logout)
+    client = BirdNetGoClient(http_session, await stub_server(app), password="pw")
+    await client.async_connect()
+    await client.async_close()
+    assert followed == []
+
+
+async def test_media_asks_for_identity_encoding(
+    mock_birdnet: MockBirdNet, make_client: MakeClient
+) -> None:
+    client = make_client()
+    await client.async_connect()
+    for kind, ident in (
+        (MediaKind.SPECIES_IMAGE, "Corvus brachyrhynchos"),
+        (MediaKind.AUDIO, 1),
+    ):
+        try:
+            async with client.media(kind, ident) as response:
+                assert response.content_encoding is None
+        except BirdNetGoNotFoundError:
+            pass
+    for path in ("/api/v2/media/image/Corvus brachyrhynchos", "/api/v2/media/audio"):
+        request = _requests(mock_birdnet, path)[-1]
+        assert request["headers"]["Accept-Encoding"] == "identity"
+
+
+async def test_media_reports_an_unrequested_encoding(
+    stub_server, http_session: aiohttp.ClientSession
+) -> None:
+    async def clip(request: web.Request) -> web.Response:
+        body = gzip.compress(b"RIFF" + bytes(1000))
+        return web.Response(
+            body=body, headers={"Content-Type": "audio/wav", "Content-Encoding": "gzip"}
+        )
+
+    app = web.Application()
+    app.router.add_get("/api/v2/media/audio", clip)
+    client = BirdNetGoClient(http_session, await stub_server(app))
+    async with client.media(MediaKind.AUDIO, 1) as response:
+        assert response.content_encoding == "gzip"
+        assert len(await response.read()) == 1004

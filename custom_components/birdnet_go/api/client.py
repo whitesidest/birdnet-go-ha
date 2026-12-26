@@ -57,6 +57,7 @@ _LOGGER = logging.getLogger(__name__)
 
 LOGIN_USERNAME: Final = "birdnet-client"
 LOGIN_MIN_INTERVAL: Final = 30.0  # seconds between automatic re-logins
+LOGIN_RATE_LIMIT_MIN: Final = 30.0  # least wait after a 429 on login (seconds)
 REQUEST_TIMEOUT: Final = 20.0
 MEDIA_TIMEOUT: Final = 30.0
 LOGOUT_TIMEOUT: Final = 5.0
@@ -133,6 +134,12 @@ class MediaResponse:
         self.status: int = response.status
         self.content_type: str = response.content_type
         self.content_length: int | None = response.content_length
+        #: The upstream ``Content-Encoding``, if any; ``iter_chunks()`` yields
+        #: decoded bytes, so lengths and ranges no longer apply when set.
+        encoding = response.headers.get("Content-Encoding", "").strip().lower()
+        self.content_encoding: str | None = (
+            encoding if encoding not in ("", "identity") else None
+        )
         self.headers: Mapping[str, str] = {
             name: response.headers[name]
             for name in MEDIA_HEADERS
@@ -182,7 +189,11 @@ class BirdNetGoClient:
         self._lock = asyncio.Lock()
         self._generation = 0
         self._last_relogin: float | None = None
+        self._rate_limited_until: float | None = None
         self._last_relogin_error: BirdNetGoError | None = None
+        # Set when the server rejects the password; this client never posts
+        # it again (a new client is built after reauth or a reload).
+        self._credentials_rejected: BirdNetGoAuthError | None = None
 
     # --- properties --------------------------------------------------------------
 
@@ -236,7 +247,11 @@ class BirdNetGoClient:
                 raise BirdNetGoAuthUnsupportedError(
                     "the server offers only OAuth sign-in"
                 )
-            await self._login()
+            try:
+                await self._login()
+            except BirdNetGoAuthError as err:
+                self._credentials_rejected = err
+                raise
             mode = AccessMode.PASSWORD
         elif config.private_mode:
             raise BirdNetGoAuthError("the server is private and no password is set")
@@ -296,12 +311,16 @@ class BirdNetGoClient:
     async def _relogin(self, generation: int) -> None:
         """Handle a 401: connect again once, shared by concurrent callers (§3.3)."""
         async with self._lock:
+            if self._credentials_rejected is not None:
+                raise self._credentials_rejected
             if generation != self._generation:
                 return  # someone else reconnected since that request was sent
             now = time.monotonic()
             if (
                 self._last_relogin is not None
                 and now - self._last_relogin < self.login_min_interval
+            ) or (
+                self._rate_limited_until is not None and now < self._rate_limited_until
             ):
                 if self._last_relogin_error is not None:
                     raise self._last_relogin_error
@@ -309,8 +328,17 @@ class BirdNetGoClient:
                     "HTTP 401 again shortly after signing in", 401
                 )
             self._last_relogin = now
+            self._rate_limited_until = None
             try:
                 await self._connect()
+            except BirdNetGoRateLimitError as err:
+                # Back off for as long as the server asks, and never less
+                # than LOGIN_RATE_LIMIT_MIN.
+                self._rate_limited_until = now + max(
+                    LOGIN_RATE_LIMIT_MIN, err.retry_after or 0.0
+                )
+                self._last_relogin_error = err
+                raise
             except BirdNetGoError as err:
                 self._last_relogin_error = err
                 raise
@@ -325,6 +353,7 @@ class BirdNetGoClient:
             async with self._session.post(
                 self._url("auth/logout"),
                 headers={"Accept": "application/json"},
+                allow_redirects=False,
                 timeout=aiohttp.ClientTimeout(total=LOGOUT_TIMEOUT),
                 **self._ssl,
             ):
@@ -536,7 +565,11 @@ class BirdNetGoClient:
             else:
                 path = "media/audio"
                 params = {"id": str(number)}
-        headers = {"Range": range_header} if range_header else {}
+        # Identity encoding: the proxy relays bytes and lengths as they are,
+        # so a compressed body would not match its Content-Length.
+        headers = {"Accept-Encoding": "identity"}
+        if range_header:
+            headers["Range"] = range_header
         if kind is MediaKind.AUDIO:
             # Audio is relayed at the listener's pace, so only a stall may end
             # it: a total timeout would cut long clips off.

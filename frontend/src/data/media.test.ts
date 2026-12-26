@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HomeAssistant } from "../types/ha";
-import { newAttempts, recoverMedia, signedUrl } from "./media";
+import { NOT_SIGNED, isNotSigned, newAttempts, recoverMedia, signedUrl } from "./media";
 
 const P1 = "/api/birdnet_go/e1/media/species/Corvus%20brachyrhynchos";
 const P2 = "/api/birdnet_go/e1/media/spectrogram/1";
@@ -41,6 +41,25 @@ describe("signedUrl", () => {
     await signedUrl(long.hass, P1);
     await signedUrl(long.hass, P1);
     expect(long.callWS).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves the signed paths and rejects only those the server left out", async () => {
+    const callWS = vi.fn((msg: { paths: string[] }) =>
+      Promise.resolve({
+        urls: Object.fromEntries(msg.paths.filter((p) => p !== P2).map((p) => [p, `${p}?authSig=1`])),
+        expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
+      }),
+    );
+    const hass = { connection: {}, callWS } as unknown as HomeAssistant;
+    const [good, bad] = await Promise.allSettled([signedUrl(hass, P1), signedUrl(hass, P2)]);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    expect(good).toEqual({ status: "fulfilled", value: `${P1}?authSig=1` });
+    expect(bad.status).toBe("rejected");
+    const reason = (bad as PromiseRejectedResult).reason as { code: string };
+    expect(reason.code).toBe(NOT_SIGNED);
+    expect(isNotSigned(reason)).toBe(true);
+    expect(isNotSigned({ code: "invalid_format" })).toBe(false);
+    expect(isNotSigned(null)).toBe(false);
   });
 
   it("rejects when signing fails", async () => {

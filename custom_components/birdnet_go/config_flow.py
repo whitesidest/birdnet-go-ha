@@ -139,6 +139,24 @@ def _host(url: str) -> str:
     return URL(url).host or url
 
 
+def may_reuse_password(
+    old_url: str, old_verify_ssl: bool, new_url: str, new_verify_ssl: bool
+) -> bool:
+    """Whether a reconfigure may keep sending the stored password.
+
+    Only to the same scheme, host and port, and only if certificate checks are
+    not being turned off: the password must not follow the entry to another
+    server, or onto a connection that is easier to intercept.
+    """
+    old, new = URL(old_url), URL(new_url)
+    return (
+        old.scheme == new.scheme
+        and (old.host or "").lower() == (new.host or "").lower()
+        and old.port == new.port
+        and (new_verify_ssl or not old_verify_ssl)
+    )
+
+
 # --- talking to the server ----------------------------------------------------
 
 
@@ -383,6 +401,18 @@ class BirdNetGoConfigFlow(ConfigFlow, domain=DOMAIN):
             except InvalidURL:
                 errors[CONF_URL] = "invalid_url"
             else:
+                if (
+                    password is not None  # the stored one, kept by a blank field
+                    and not user_input.get(CONF_PASSWORD)
+                    and not may_reuse_password(
+                        entry.data[CONF_URL],
+                        entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
+                        url,
+                        verify_ssl,
+                    )
+                ):
+                    errors[CONF_PASSWORD] = "password_required"
+            if not errors:
                 unique_id = unique_id_from_url(url)
                 other = self.hass.config_entries.async_entry_for_domain_unique_id(
                     DOMAIN, unique_id
