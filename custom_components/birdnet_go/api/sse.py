@@ -33,6 +33,8 @@ STREAM_JITTER = 0.2
 
 DETECTION_EVENT_TYPES = frozenset({"detection", "new_detection"})
 
+_sleep = asyncio.sleep  # indirection so tests can observe the backoff
+
 
 @dataclass(frozen=True, slots=True)
 class ServerSentEvent:
@@ -83,8 +85,7 @@ async def parse_sse(
             elif name == "data":
                 data.append(value)
             # `id` and `retry` are not used.
-    if data:
-        yield ServerSentEvent(event, "\n".join(data))
+    # An event not ended by a blank line is discarded, as the SSE spec says.
 
 
 def _json(event: ServerSentEvent) -> Any:
@@ -191,7 +192,7 @@ class ReconnectingStream[T]:
             _LOGGER.debug(
                 "%s dropped (%s); reconnecting in %.1f s", self._name, error, wait
             )
-            await asyncio.sleep(wait)
+            await _sleep(wait)
             delay = min(delay * 2, self._backoff_max)
 
 

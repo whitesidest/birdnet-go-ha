@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
@@ -390,8 +390,18 @@ class BirdNetGoClient:
             await self._relogin(generation)
         raise AssertionError("unreachable")  # pragma: no cover
 
-    async def _get(self, path: str, params: Mapping[str, str] | None = None) -> Any:
-        return await self._request("GET", path, params=params)
+    async def _get[T](
+        self,
+        path: str,
+        parse: Callable[[Any], T],
+        params: Mapping[str, str] | None = None,
+    ) -> T:
+        """``GET`` and parse; parse errors name the endpoint."""
+        payload = await self._request("GET", path, params=params)
+        try:
+            return parse(payload)
+        except BirdNetGoParseError as err:
+            raise BirdNetGoParseError(f"GET {_endpoint(path)}: {err}") from err
 
     @asynccontextmanager
     async def _open(
@@ -436,23 +446,24 @@ class BirdNetGoClient:
     # --- endpoints ---------------------------------------------------------------
 
     async def health(self) -> Health:
-        return Health.from_dict(await self._get("health"))
+        return await self._get("health", Health.from_dict)
 
     async def audio_sources(self) -> tuple[AudioSource, ...]:
         """Every source; sound cards are listed only in privileged modes."""
         if self._access is None or self._access.privileged:
             try:
-                return AudioSource.from_payload(await self._get("system/audio/sources"))
+                return await self._get("system/audio/sources", AudioSource.from_payload)
             except BirdNetGoNotFoundError:
                 pass
-        return AudioSource.from_payload(await self._get("streams/sources"))
+        return await self._get("streams/sources", AudioSource.from_payload)
 
     async def recent_detections(self, limit: int = 50) -> tuple[Detection, ...]:
-        payload = await self._get("detections/recent", {"limit": str(max(1, limit))})
-        return Detection.from_list(payload)
+        return await self._get(
+            "detections/recent", Detection.from_list, {"limit": str(max(1, limit))}
+        )
 
     async def detections(self, query: DetectionQuery) -> DetectionPage:
-        page = DetectionPage.from_dict(await self._get("detections", query.to_params()))
+        page = await self._get("detections", DetectionPage.from_dict, query.to_params())
         floor = query.min_confidence
         if floor is None:
             return page
@@ -463,8 +474,8 @@ class BirdNetGoClient:
 
     async def species_daily(self, day: date | None = None) -> tuple[DailySpecies, ...]:
         params = {"date": day.isoformat()} if day else None
-        return DailySpecies.from_list(
-            await self._get("analytics/species/daily", params)
+        return await self._get(
+            "analytics/species/daily", DailySpecies.from_list, params
         )
 
     async def species_summary(
@@ -478,13 +489,13 @@ class BirdNetGoClient:
             if start and end
             else None
         )
-        return SpeciesSummary.from_list(
-            await self._get("analytics/species/summary", params)
+        return await self._get(
+            "analytics/species/summary", SpeciesSummary.from_list, params
         )
 
     async def source_counts(self, start: date, end: date) -> tuple[SourceCount, ...]:
         params = {"start_date": start.isoformat(), "end_date": end.isoformat()}
-        return SourceCount.from_payload(await self._get("analytics/sources", params))
+        return await self._get("analytics/sources", SourceCount.from_payload, params)
 
     async def daily_counts(
         self, start: date, end: date, species: str | None = None
@@ -492,11 +503,11 @@ class BirdNetGoClient:
         params = {"start_date": start.isoformat(), "end_date": end.isoformat()}
         if species:
             params["species"] = species
-        return DailyCount.from_payload(await self._get("analytics/time/daily", params))
+        return await self._get("analytics/time/daily", DailyCount.from_payload, params)
 
     async def sun(self, day: date | None = None) -> SunTimes | None:
         params = {"date": day.isoformat()} if day else None
-        return SunTimes.from_dict(await self._get("analytics/sun", params))
+        return await self._get("analytics/sun", SunTimes.from_dict, params)
 
     # --- media -------------------------------------------------------------------
 
