@@ -349,6 +349,9 @@ async def test_integration_sets_up(hass, mock_birdnet):
     entry = MockConfigEntry(
         domain="birdnet_go",
         data={"host": mock_birdnet.host, "port": mock_birdnet.port},
+        # Legacy, remove with B3: the v0.2.0 setup path still reads v1 data,
+        # but the flow is now version 2 and B2 wires in the migration.
+        version=2,
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
