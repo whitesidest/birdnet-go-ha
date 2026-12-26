@@ -1,0 +1,80 @@
+{
+  "common": {
+    "birdnet_go": "BirdNET-Go",
+    "show_all": "Show all",
+    "show_less": "Show less",
+    "today": "Today",
+    "week": "Week",
+    "all_time": "All time",
+    "day": "Day",
+    "new": "New",
+    "unknown": "Unknown",
+    "detections": "{count} detections",
+    "species": "{count} species"
+  },
+  "state": {
+    "loading": "Loading BirdNET-Go data",
+    "offline": "BirdNET-Go is offline",
+    "reconnecting": "Reconnecting to the integration",
+    "last_update": "Last update {time}",
+    "empty": "Nothing to show yet."
+  },
+  "error": {
+    "not_found": "This card points at a BirdNET-Go server that is no longer set up.",
+    "entry_required": "More than one BirdNET-Go server is set up. Choose one for this card.",
+    "not_loaded": "The BirdNET-Go integration is not running.",
+    "unknown_command": "The BirdNET-Go integration is not installed or needs an update.",
+    "generic": "Something went wrong loading BirdNET-Go data.",
+    "action_edit": "Edit card",
+    "action_open_integration": "Open integration",
+    "action_retry": "Try again"
+  },
+  "editor": {
+    "entry_id": "BirdNET-Go server",
+    "title": "Title",
+    "title_helper": "Leave empty for the default heading.",
+    "no_entries": "No BirdNET-Go server is set up yet."
+  },
+  "cards": {
+    "detection": {
+      "name": "BirdNET-Go detection",
+      "description": "The latest bird heard, with its spectrogram and call.",
+      "title": "Latest detection"
+    },
+    "species": {
+      "name": "BirdNET-Go species",
+      "description": "Species heard today, this week or ever, ranked.",
+      "title": "Species"
+    },
+    "sources": {
+      "name": "BirdNET-Go sources",
+      "description": "Microphones and streams with live levels.",
+      "title": "Sources"
+    },
+    "activity": {
+      "name": "BirdNET-Go activity",
+      "description": "When birds were heard, hour by hour and day by day.",
+      "title": "Activity"
+    },
+    "stats": {
+      "name": "BirdNET-Go stats",
+      "description": "Detection and species counts at a glance.",
+      "title": "Bird stats"
+    },
+    "server": {
+      "name": "BirdNET-Go server",
+      "description": "Status, resources and version of the BirdNET-Go server.",
+      "title": "BirdNET-Go server"
+    }
+  },
+  "placeholder": {
+    "coming_soon": "This card is not finished yet.",
+    "latest": "Latest: {name}",
+    "summary": "{detections} detections and {species} species today",
+    "section_now": "Now",
+    "section_today": "Today",
+    "section_station": "Station",
+    "no_entries": "No BirdNET-Go server is set up. Add the BirdNET-Go integration under Settings → Devices & services.",
+    "choose_entry": "Several BirdNET-Go servers are set up ({entries}). Set `entry_id` in this view's strategy to choose one."
+  }
+}

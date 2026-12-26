@@ -13,6 +13,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 
+from . import frontend
 from .api import BirdNetClient
 from .audio_stream import BirdNetAudioLevelStream
 from .const import (
@@ -165,6 +166,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     }
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # --- F1: card bundle registration (architecture.md §2.3 step 8, §15.4) ---
+    await frontend.async_register(hass, entry)
+
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
@@ -176,6 +181,9 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    # --- F1: card bundle registration (architecture.md §2.3, §15.4) ---
+    if unload_ok:
+        frontend.async_unregister(hass, entry)
     stored = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     if stored:
         if stream := stored.get("stream"):
