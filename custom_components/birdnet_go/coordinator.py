@@ -222,11 +222,7 @@ class BirdNetGoCoordinator(DataUpdateCoordinator[CoordinatorData]):
         self.registry = registry
         options = entry.options
         self.min_confidence = float(
-            options.get(
-                CONF_MIN_CONFIDENCE,
-                # Legacy, remove with B3: v1 entries could store it in data.
-                entry.data.get(CONF_MIN_CONFIDENCE, DEFAULT_MIN_CONFIDENCE),
-            )
+            options.get(CONF_MIN_CONFIDENCE, DEFAULT_MIN_CONFIDENCE)
         )
         self.audio_level_interval = int(
             options.get(CONF_AUDIO_LEVEL_INTERVAL, DEFAULT_AUDIO_LEVEL_INTERVAL)

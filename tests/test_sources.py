@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 import pytest
@@ -116,7 +116,9 @@ async def test_rename_keeps_the_key_and_updates_the_device(
     registry.async_sync_devices()
     events: list[None] = []
     async_dispatcher_connect(
-        hass, SIGNAL_SOURCES.format(entry.entry_id), lambda: events.append(None)
+        hass,
+        SIGNAL_SOURCES.format(entry.entry_id),
+        callback(lambda: events.append(None)),
     )
     registry.observe_listing([AudioSource(DECK.registry_id, "Back Deck", "rtsp")])
     assert registry.keys == ["deck"]

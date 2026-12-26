@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
@@ -23,21 +22,16 @@ from .api import (
     BirdNetGoError,
 )
 from .const import (
-    CONF_HOST,
     CONF_PASSWORD,
-    CONF_PORT,
-    CONF_SSL,
     CONF_URL,
     CONF_VERIFY_SSL,
-    DEFAULT_PORT,
     DEFAULT_VERIFY_SSL,
     DOMAIN,
 )
 from .coordinator import BirdNetGoCoordinator
+from .migration import async_migrate_entry  # noqa: F401  (§8.2)
 from .runtime import BirdNetGoConfigEntry, BirdNetGoRuntime
 from .sources import SourceRegistry
-
-# --- B3: `from .migration import async_migrate_entry` goes here (§19.3) ---
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,15 +53,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-def _entry_url(data: dict[str, Any]) -> str:
-    """The base URL of an entry."""
-    if url := data.get(CONF_URL):
-        return str(url)
-    # Legacy, remove with B3: a v1 entry stores host, port and ssl.
-    scheme = "https" if data.get(CONF_SSL) else "http"
-    return f"{scheme}://{data[CONF_HOST]}:{data.get(CONF_PORT, DEFAULT_PORT)}"
-
-
 async def async_setup_entry(hass: HomeAssistant, entry: BirdNetGoConfigEntry) -> bool:
     """Set up one BirdNET-Go server."""
     verify_ssl = bool(entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL))
@@ -78,7 +63,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BirdNetGoConfigEntry) ->
     )
     client = BirdNetGoClient(
         session,
-        _entry_url(dict(entry.data)),
+        entry.data[CONF_URL],
         password=entry.data.get(CONF_PASSWORD) or None,
         verify_ssl=verify_ssl,
     )
@@ -158,10 +143,3 @@ async def async_remove_config_entry_device(
         registry.async_remove(key, remove_device=False)
         return True
     return False
-
-
-# Legacy, remove with B3: until migration.py lands, entries of version 1 and
-# version 2 both set up unchanged (v1 data is read by _entry_url above).
-async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Accept version 1 and 2 entries as they are."""
-    return entry.version <= 2

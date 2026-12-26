@@ -3,74 +3,66 @@
     "step": {
       "user": {
         "title": "Connect to BirdNET-Go",
-        "description": "Enter the address of your BirdNET-Go server.",
+        "description": "Enter the address of your BirdNET-Go server. Home Assistant checks how the server is secured and asks for the password only if one is needed.",
         "data": {
-          "url": "URL",
-          "verify_ssl": "Verify SSL certificate",
-          "host": "Host",
-          "port": "Port",
-          "ssl": "Use HTTPS",
-          "token": "API token (optional)"
+          "url": "Server URL",
+          "verify_ssl": "Verify SSL certificate"
         },
         "data_description": {
-          "url": "Address of the BirdNET-Go web interface, including the port, and a path if BirdNET-Go is served under one.",
-          "verify_ssl": "Turn off only for a server with a self-signed certificate.",
-          "host": "Host name or IP address of the server.",
-          "port": "Port of the web interface.",
-          "ssl": "Connect over HTTPS.",
-          "token": "Not used any more."
+          "url": "Address of the BirdNET-Go web interface, including the port and any base path it is served under. Without a scheme, plain HTTP on port 8080 is assumed.",
+          "verify_ssl": "Turn off only for an HTTPS server with a self-signed certificate."
         }
       },
       "credentials": {
         "title": "Sign in to BirdNET-Go",
-        "description": "This BirdNET-Go server has security switched on. Enter its password. If the server allows it, you can leave the password empty for limited guest access without per-source devices.",
+        "description": "The server at {host} has security enabled. Enter the password you use to sign in to its web interface.",
         "data": {
           "password": "Password"
         },
         "data_description": {
-          "password": "The password set in BirdNET-Go under Settings, Security."
+          "password": "Required when the server is in private mode. Otherwise you can leave it empty for limited guest access: server-wide sensors and cards only, without per-source devices."
         }
       },
       "reauth_confirm": {
         "title": "Sign in to BirdNET-Go again",
-        "description": "BirdNET-Go rejected the stored password. Enter the current one.",
+        "description": "The server at {host} no longer accepts the stored credentials. Enter the current password.",
         "data": {
           "password": "Password"
         },
         "data_description": {
-          "password": "The password set in BirdNET-Go under Settings, Security."
+          "password": "The password you use to sign in to the BirdNET-Go web interface."
         }
       },
       "reconfigure": {
         "title": "Reconfigure BirdNET-Go",
-        "description": "Change the address or password of this BirdNET-Go server. Leave the password empty to remove it.",
+        "description": "Change how Home Assistant connects to {host}.",
         "data": {
-          "url": "URL",
+          "url": "Server URL",
           "verify_ssl": "Verify SSL certificate",
           "password": "Password"
         },
         "data_description": {
-          "url": "Address of the BirdNET-Go web interface, including the port, and a path if BirdNET-Go is served under one.",
-          "verify_ssl": "Turn off only for a server with a self-signed certificate.",
-          "password": "The password set in BirdNET-Go under Settings, Security."
+          "url": "Address of the BirdNET-Go web interface, including the port and any base path it is served under. Without a scheme, plain HTTP on port 8080 is assumed.",
+          "verify_ssl": "Turn off only for an HTTPS server with a self-signed certificate.",
+          "password": "Leave empty to connect without a password (open servers, or limited guest access)."
         }
       }
     },
     "error": {
-      "invalid_url": "That is not a valid http or https address.",
-      "cannot_connect": "Could not reach BirdNET-Go at that address.",
-      "timeout": "BirdNET-Go did not answer in time.",
-      "ssl_error": "The server's SSL certificate could not be verified.",
-      "not_birdnet_go": "The server at that address does not look like BirdNET-Go.",
-      "invalid_auth": "BirdNET-Go rejected the password.",
-      "rate_limited": "Too many sign-in attempts. Wait a minute and try again.",
-      "unknown": "Unexpected error."
+      "invalid_url": "Enter an HTTP or HTTPS address without a user name, query or fragment.",
+      "cannot_connect": "Could not connect to the server at that address.",
+      "timeout": "The server did not answer in time.",
+      "ssl_error": "The server's certificate could not be verified. Check the address, or turn off certificate verification for a self-signed certificate.",
+      "not_birdnet_go": "The server answered, but it does not look like BirdNET-Go. Check the address and base path.",
+      "invalid_auth": "The password was rejected.",
+      "rate_limited": "The server is limiting sign-in attempts. Wait a minute and try again.",
+      "unknown": "Unexpected error. Check the logs for details."
     },
     "abort": {
       "already_configured": "This BirdNET-Go server is already configured.",
-      "oauth_only": "This BirdNET-Go server only offers sign-in with an external provider, which the integration does not support. Enable password sign-in in BirdNET-Go.",
+      "oauth_only": "This server allows sign-in only through an OAuth provider, which this integration does not support. Enable password sign-in in BirdNET-Go's security settings.",
       "reauth_successful": "Signed in again successfully.",
-      "reconfigure_successful": "The server settings were updated."
+      "reconfigure_successful": "The connection was updated successfully."
     }
   },
   "options": {
@@ -81,13 +73,13 @@
           "excluded_sources": "Sources to monitor",
           "min_confidence": "Minimum confidence",
           "audio_level_interval": "Sound level update interval",
-          "register_cards": "Load the dashboard cards"
+          "register_cards": "Register the dashboard cards"
         },
         "data_description": {
-          "excluded_sources": "Sources that get a device and entities. Unselected sources still count in the totals.",
-          "min_confidence": "Detections below this confidence are ignored for entities, events and the recent list.",
-          "audio_level_interval": "Seconds between sound level and clipping updates. 0 turns both off.",
-          "register_cards": "Add the BirdNET-Go cards to the dashboard card picker."
+          "excluded_sources": "Each selected source gets its own device and entities. Detections from the others still count in the server totals. New sources are monitored automatically.",
+          "min_confidence": "Detections below this confidence are ignored for entity state, events and the cards. Counts reported by the server are not filtered.",
+          "audio_level_interval": "How often, in seconds, the sound level and clipping entities update. Lower values mean more recorder writes. 0 turns both off.",
+          "register_cards": "Load the BirdNET-Go cards into the dashboard automatically. Turn off if you add the resource yourself."
         }
       }
     }

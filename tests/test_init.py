@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
-from unittest.mock import AsyncMock, patch
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -156,20 +154,18 @@ async def test_excluded_source_has_no_device(
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
 
 
-@pytest.fixture
-def start_reauth(hass: HomeAssistant) -> Iterator[AsyncMock]:
-    """Legacy, remove with B3: the v0.2.0 config flow has no reauth step.
-
-    2025.2 starts the flow anyway and logs its failure; newer releases skip it.
-    B3 asserts the reauth flow once it exists.
-    """
-    with patch.object(hass.config_entries.flow, "async_init", AsyncMock()) as init:
-        yield init
+def _assert_reauth_started(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert len(flows) == 1
+    (flow,) = flows
+    assert flow["context"]["source"] == SOURCE_REAUTH
+    assert flow["context"]["entry_id"] == entry.entry_id
+    assert flow["step_id"] == "reauth_confirm"
 
 
 @pytest.mark.parametrize("mock_birdnet", ["private"], indirect=True)
 async def test_private_without_password_needs_reauth(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, start_reauth: AsyncMock
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
 ) -> None:
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
@@ -180,18 +176,21 @@ async def test_private_without_password_needs_reauth(
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
     assert mock_config_entry.reason
     assert "password" in mock_config_entry.reason
+    _assert_reauth_started(hass, mock_config_entry)
 
 
 @pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)
 async def test_wrong_password_needs_reauth(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, start_reauth: AsyncMock
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
 ) -> None:
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
         mock_config_entry, data={**mock_config_entry.data, "password": "wrong"}
     )
     assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    _assert_reauth_started(hass, mock_config_entry)
 
 
 async def test_server_down_is_not_ready(
@@ -230,20 +229,3 @@ async def test_remove_device_only_when_absent(
     entry.runtime_data.sources.get("deck").present = False
     assert await async_remove_config_entry_device(hass, entry, deck)
     assert "deck" not in entry.runtime_data.sources
-
-
-async def test_v1_entry_still_sets_up(
-    hass: HomeAssistant, mock_birdnet: MockBirdNet
-) -> None:
-    """Legacy, remove with B3: a v1 entry (host, port) works until migration."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        data={"host": mock_birdnet.host, "port": mock_birdnet.port, "token": "x"},
-        version=1,
-    )
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    assert entry.state is ConfigEntryState.LOADED
-    assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
