@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.mock_server.fixture import mock_birdnet  # noqa: F401  (fixture)
+
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
