@@ -8,7 +8,6 @@ from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
@@ -26,10 +25,10 @@ type Fetch = Callable[[str], Awaitable[tuple[int, str, bytes]]]
 @pytest.fixture
 async def fetch(hass: HomeAssistant, hass_client: ClientSessionGenerator) -> Fetch:
     """Get an image the way a browser does, through ``/api/image_proxy``."""
-    assert await async_setup_component(hass, "http", {})
-    client = await hass_client()
 
     async def get(entity_id: str) -> tuple[int, str, bytes]:
+        # Created on first use: a started server takes no more routes.
+        client = await hass_client()
         url = hass.states.get(entity_id).attributes["entity_picture"]
         response = await client.get(url)
         return response.status, response.content_type, await response.read()
