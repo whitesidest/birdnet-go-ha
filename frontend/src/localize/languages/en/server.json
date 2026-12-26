@@ -1,0 +1,37 @@
+{
+  "card": {
+    "server": {
+      "online": "Online",
+      "offline": "Offline",
+      "live_reconnecting": "Online, live updates reconnecting",
+      "live_reconnecting_detail": "New detections may arrive late",
+      "audio_reconnecting": "Online, sound levels reconnecting",
+      "last_seen": "Last seen {time}",
+      "cause_cannot_connect": "Home Assistant cannot reach BirdNET-Go",
+      "cause_timeout": "BirdNET-Go did not answer in time",
+      "cause_auth_failed": "BirdNET-Go rejected the password",
+      "cause_server_error": "BirdNET-Go reported an error",
+      "uptime": "Up {duration}, since {since}",
+      "uptime_short": "less than a minute",
+      "streams": "Live connections",
+      "stream_live": "Live detections",
+      "stream_audio": "Sound levels",
+      "connected": "Connected",
+      "reconnecting": "Reconnecting",
+      "cpu": "CPU",
+      "memory": "Memory",
+      "disk": "Disk",
+      "disk_free": "{free} free of {total}",
+      "version": "Version {version}",
+      "database": "Database {status}",
+      "access_open": "Access: open",
+      "access_password": "Access: password",
+      "access_guest": "Access: guest (limited)",
+      "guest_note": "Sources and sound levels are hidden. Add the password in the integration to see them.",
+      "editor": {
+        "show_resources": "Show CPU, memory and disk",
+        "show_details": "Show version, database and access"
+      }
+    }
+  }
+}
