@@ -1235,12 +1235,20 @@ its previous image.
 ### 9.5 Event entities
 
 One `event` entity per hub and per source, key `detection`, with
-`event_types = ["detection", "new_species"]`.
+`event_types = ["detection", "new_species", "new_this_year",
+"new_this_season"]`.
 
 - A pushed detection that passes the confidence floor fires exactly one
   event on the hub entity and one on its source's entity (if the source is
   known and not excluded): `new_species` when `is_new`
-  ([§7.4](#74-the-new-species-rule)), otherwise `detection`.
+  ([§7.4](#74-the-new-species-rule)), otherwise `new_this_year`,
+  `new_this_season` or `detection`.
+- The stream does not carry the year and season flags. The first detection of
+  each species on a server date (species already heard today at setup do not
+  count) is therefore looked up by id in `detections/recent` before firing:
+  `new_this_year` when `isNewThisYear` and `daysThisYear` is absent or 0, then
+  `new_this_season` by the same rule. A failed lookup fires `detection`.
+  Events keep their arrival order. The bus events are not delayed.
 - So "any detection" is any state change of the entity, and "first time
   ever" is `event_type == new_species`.
 - Backfilled detections never fire.
@@ -3241,6 +3249,12 @@ EVENT_NEW_SPECIES = "birdnet_go_new_species"
 # Event entity types
 EVENT_TYPE_DETECTION = "detection"
 EVENT_TYPE_NEW_SPECIES = "new_species"
+EVENT_TYPE_NEW_THIS_YEAR = "new_this_year"
+EVENT_TYPE_NEW_THIS_SEASON = "new_this_season"
+EVENT_TYPES = [...]  # the four above
+
+# Recent rows searched for a pushed detection's year and season flags
+TRACKING_LOOKUP_LIMIT = 20
 ```
 
 `api/` does not import `const.py`; it defines the few values it needs
@@ -3260,7 +3274,7 @@ where the rest of the integration wants them.
 | `options.step.init` | `excluded_sources`, `min_confidence`, `audio_level_interval`, `register_cards`, with `data_description` |
 | `entity.sensor` | `species_today`, `species_week`, `species_total`, `detections_today` (hub and source share the key), `new_species_today`, `last_detection`, `top_species_today`, `last_new_species`, `cpu_usage`, `memory_usage`, `disk_free`, `disk_used`, `started`, `version`, `database_status`, `last_species`, `last_confidence`, `last_heard`, `sound_level` |
 | `entity.binary_sensor` | `online`, `stream_connected`, `recently_active`, `audio_clipping` |
-| `entity.event` | `detection`, with `state_attributes.event_type.state`: `detection`, `new_species` |
+| `entity.event` | `detection`, with `state_attributes.event_type.state`: `detection`, `new_species`, `new_this_year`, `new_this_season` |
 | `entity.image` | `last_detection_image`, `last_spectrogram` |
 | `issues` | `guest_mode`, `unsupported_version`, `auth_unsupported`; each with `title` and `description` |
 | `services` | `get_detections`, `get_daily_summary`, `get_species_summary`; each with `name`, `description` and `fields` (`config_entry_id`, plus the fields of §12) |

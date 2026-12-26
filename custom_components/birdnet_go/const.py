@@ -70,6 +70,16 @@ EVENT_NEW_SPECIES = "birdnet_go_new_species"
 # Event entity types
 EVENT_TYPE_DETECTION = "detection"
 EVENT_TYPE_NEW_SPECIES = "new_species"
+EVENT_TYPE_NEW_THIS_YEAR = "new_this_year"
+EVENT_TYPE_NEW_THIS_SEASON = "new_this_season"
+EVENT_TYPES = [
+    EVENT_TYPE_DETECTION,
+    EVENT_TYPE_NEW_SPECIES,
+    EVENT_TYPE_NEW_THIS_YEAR,
+    EVENT_TYPE_NEW_THIS_SEASON,
+]
+# Recent rows searched for a pushed detection's year and season flags.
+TRACKING_LOOKUP_LIMIT = 20
 
 # Legacy, remove with B3: the v1 config entry keys and defaults still used by
 # the v0.2.0 config flow and by setup's v1 fallback (architecture.md §19.3).
