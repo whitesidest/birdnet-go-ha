@@ -39,6 +39,10 @@ SOURCE = [
 ]
 SOURCES = {"deck": "Deck", "front_yard": "Front Yard", "guest_gate": "Guest Gate"}
 
+# Registered by v1.0 on top of the v0.2.0 set (architecture.md §9.2, §9.3).
+NEW_HUB = ("top_species_today", "last_new_species", "disk_used", "started")
+NEW_SOURCE = ("detections_today",)
+
 
 async def test_v020_unique_ids_and_entity_ids_survive(
     hass: HomeAssistant, mock_birdnet: MockBirdNet
@@ -107,14 +111,22 @@ async def test_v020_unique_ids_and_entity_ids_survive(
         (e.domain, e.unique_id): e.entity_id
         for e in er.async_entries_for_config_entry(entities, entry.entry_id)
     }
+    # `started` replaces `uptime`; the v1 -> v2 migration removes it (§8.2).
+    uptime = ("sensor", f"{entry.entry_id}_uptime")
+    expected.pop(uptime)
+    assert uptime not in after
     for key, entity_id in expected.items():
         assert after.get(key) == entity_id, key
         # Bound to a live entity, not an orphaned registry row.
         assert hass.states.get(entity_id) is not None, entity_id
         assert not hass.states.get(entity_id).attributes.get("restored"), entity_id
-    # No duplicates: nothing new was registered for the v0.2.0 keys.
-    # v0.2.0 had no event or image platform; those rows are all new.
-    assert {k for k in after if k[0] not in ("event", "image")} == set(expected)
+    # No duplicates: only the v1.0 sensors are new. v0.2.0 had no event or
+    # image platform, so those rows are all new and are not compared here.
+    new_ids = {f"{entry.entry_id}_{key}" for key in NEW_HUB} | {
+        f"{entry.entry_id}_{source}_{key}" for source in SOURCES for key in NEW_SOURCE
+    }
+    added = {k for k in set(after) - set(expected) if k[0] not in ("event", "image")}
+    assert added == {("sensor", uid) for uid in new_ids}
 
     # Source keys came from the v0.2.0 devices and kept their devices.
     registry = entry.runtime_data.sources

@@ -1,0 +1,121 @@
+# serializer version: 1
+# name: test_snapshot
+  dict({
+    'binary_sensor.birdnet_go_detection_stream': dict({
+      'attributes': dict({
+        'device_class': 'connectivity',
+        'friendly_name': 'BirdNET-Go Detection stream',
+      }),
+      'category': 'diagnostic',
+      'device': 'BirdNET-Go',
+      'precision': None,
+      'state': 'on',
+      'translation_key': 'stream_connected',
+      'unique_id': '<entry>_stream_connected',
+      'unrecorded': list([
+      ]),
+    }),
+    'binary_sensor.birdnet_go_online': dict({
+      'attributes': dict({
+        'device_class': 'connectivity',
+        'friendly_name': 'BirdNET-Go Online',
+        'status': 'healthy',
+      }),
+      'category': None,
+      'device': 'BirdNET-Go',
+      'precision': None,
+      'state': 'on',
+      'translation_key': 'online',
+      'unique_id': '<entry>_online',
+      'unrecorded': list([
+      ]),
+    }),
+    'binary_sensor.deck_audio_clipping': dict({
+      'attributes': dict({
+        'device_class': 'problem',
+        'friendly_name': 'Deck Audio clipping',
+      }),
+      'category': 'diagnostic',
+      'device': 'Deck',
+      'precision': None,
+      'state': 'off',
+      'translation_key': 'audio_clipping',
+      'unique_id': '<entry>_deck_audio_clipping',
+      'unrecorded': list([
+      ]),
+    }),
+    'binary_sensor.deck_recently_active': dict({
+      'attributes': dict({
+        'device_class': 'sound',
+        'friendly_name': 'Deck Recently active',
+        'source_type': 'rtsp',
+      }),
+      'category': None,
+      'device': 'Deck',
+      'precision': None,
+      'state': 'on',
+      'translation_key': 'recently_active',
+      'unique_id': '<entry>_deck_recently_active',
+      'unrecorded': list([
+      ]),
+    }),
+    'binary_sensor.front_yard_audio_clipping': dict({
+      'attributes': dict({
+        'device_class': 'problem',
+        'friendly_name': 'Front Yard Audio clipping',
+      }),
+      'category': 'diagnostic',
+      'device': 'Front Yard',
+      'precision': None,
+      'state': 'off',
+      'translation_key': 'audio_clipping',
+      'unique_id': '<entry>_front_yard_audio_clipping',
+      'unrecorded': list([
+      ]),
+    }),
+    'binary_sensor.front_yard_recently_active': dict({
+      'attributes': dict({
+        'device_class': 'sound',
+        'friendly_name': 'Front Yard Recently active',
+        'source_type': 'rtsp',
+      }),
+      'category': None,
+      'device': 'Front Yard',
+      'precision': None,
+      'state': 'on',
+      'translation_key': 'recently_active',
+      'unique_id': '<entry>_front_yard_recently_active',
+      'unrecorded': list([
+      ]),
+    }),
+    'binary_sensor.guest_gate_audio_clipping': dict({
+      'attributes': dict({
+        'device_class': 'problem',
+        'friendly_name': 'Guest Gate Audio clipping',
+      }),
+      'category': 'diagnostic',
+      'device': 'Guest Gate',
+      'precision': None,
+      'state': 'on',
+      'translation_key': 'audio_clipping',
+      'unique_id': '<entry>_guest_gate_audio_clipping',
+      'unrecorded': list([
+      ]),
+    }),
+    'binary_sensor.guest_gate_recently_active': dict({
+      'attributes': dict({
+        'device_class': 'sound',
+        'friendly_name': 'Guest Gate Recently active',
+        'source_type': 'rtsp',
+      }),
+      'category': None,
+      'device': 'Guest Gate',
+      'precision': None,
+      'state': 'on',
+      'translation_key': 'recently_active',
+      'unique_id': '<entry>_guest_gate_recently_active',
+      'unrecorded': list([
+      ]),
+    }),
+  })
+# ---

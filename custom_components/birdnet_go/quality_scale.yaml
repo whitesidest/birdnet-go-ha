@@ -55,9 +55,7 @@ rules:
   entity-unavailable: done
   integration-owner: done
   log-when-unavailable: done
-  parallel-updates:
-    status: todo
-    comment: Set for event and image; sensor and binary_sensor are missing it (issue 8).
+  parallel-updates: done
   reauthentication-flow: done
   test-coverage:
     status: todo
@@ -97,15 +95,14 @@ rules:
   entity-category: done
   entity-device-class: done
   entity-disabled-by-default:
-    status: todo
-    comment: Only the spectrogram image is; sensors have not been reviewed (issue 8).
-  entity-translations:
-    status: todo
-    comment: The uptime sensor still has a hardcoded name (issue 8).
+    status: done
+    comment: >-
+      Only the spectrogram images start disabled. The sensors are the set users
+      are expected to want; the frequently updating audio ones are controlled by
+      the sound level interval option.
+  entity-translations: done
   exception-translations: done
-  icon-translations:
-    status: todo
-    comment: There is no icons.json yet (issue 8).
+  icon-translations: done
   reconfiguration-flow: done
   repair-issues: done
   stale-devices: done
