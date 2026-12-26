@@ -65,6 +65,8 @@ from .runtime import BirdNetGoRuntime
 
 _LOGGER = logging.getLogger(__name__)
 
+CONF_REMOVE_PASSWORD = "remove_password"  # reconfigure form only, never stored
+
 TITLE = "BirdNET-Go"
 
 _URL_SELECTOR = TextSelector(
@@ -220,13 +222,17 @@ def _entry_data(url: str, verify_ssl: bool, password: str | None) -> dict[str, A
     return data
 
 
-def _connection_schema(*, password: bool = False) -> vol.Schema:
+def _connection_schema(
+    *, password: bool = False, removable: bool = False
+) -> vol.Schema:
     fields: dict[vol.Marker, Any] = {
         vol.Required(CONF_URL): _URL_SELECTOR,
         vol.Optional(CONF_VERIFY_SSL, default=DEFAULT_VERIFY_SSL): BooleanSelector(),
     }
     if password:
         fields[vol.Optional(CONF_PASSWORD)] = _PASSWORD_SELECTOR
+    if removable:
+        fields[vol.Optional(CONF_REMOVE_PASSWORD, default=False)] = BooleanSelector()
     return vol.Schema(fields)
 
 
@@ -364,9 +370,14 @@ class BirdNetGoConfigFlow(ConfigFlow, domain=DOMAIN):
         """Change the address, the certificate check or the password."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
+        stored: str | None = entry.data.get(CONF_PASSWORD) or None
         if user_input is not None:
             verify_ssl = user_input.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
-            password = user_input.get(CONF_PASSWORD) or None
+            # The stored password is never sent to the browser, so an empty
+            # field keeps it; removing it takes the checkbox.
+            password = user_input.get(CONF_PASSWORD) or (
+                None if user_input.get(CONF_REMOVE_PASSWORD) else stored
+            )
             try:
                 url = normalize_url(user_input[CONF_URL])
             except InvalidURL:
@@ -394,8 +405,14 @@ class BirdNetGoConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                _connection_schema(password=True),
-                user_input if user_input is not None else dict(entry.data),
+                _connection_schema(password=True, removable=stored is not None),
+                {
+                    key: value
+                    for key, value in (
+                        user_input if user_input is not None else entry.data
+                    ).items()
+                    if key != CONF_PASSWORD
+                },
             ),
             errors=errors,
             description_placeholders={"host": _host(entry.data[CONF_URL])},

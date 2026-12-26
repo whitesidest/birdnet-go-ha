@@ -30,6 +30,7 @@ STREAM_BACKOFF_MIN = 5.0
 STREAM_BACKOFF_MAX = 300.0
 STREAM_STABLE_AFTER = 60.0  # a connection this old resets the backoff
 STREAM_JITTER = 0.2
+MAX_EVENT_BYTES = 1024 * 1024  # an unterminated line or event beyond this is junk
 
 DETECTION_EVENT_TYPES = frozenset({"detection", "new_detection"})
 
@@ -45,9 +46,13 @@ class ServerSentEvent:
     comment: bool = False
 
 
+class _Content(Protocol):
+    def iter_any(self) -> AsyncIterable[bytes]: ...
+
+
 class _HasContent(Protocol):
     @property
-    def content(self) -> AsyncIterable[bytes]: ...
+    def content(self) -> _Content: ...
 
 
 async def parse_sse(
@@ -60,11 +65,14 @@ async def parse_sse(
     and ``\\r\\n`` line endings.
     """
     chunks: AsyncIterable[bytes] = (
-        source if isinstance(source, AsyncIterable) else source.content
+        # Not ``content`` itself: that iterates lines, with aiohttp's own limit
+        # and a bare ValueError beyond it.
+        source if isinstance(source, AsyncIterable) else source.content.iter_any()
     )
     buffer = b""
     event: str | None = None
     data: list[str] = []
+    size = 0  # bytes of the event being collected
     async for chunk in chunks:
         buffer += chunk
         *lines, buffer = buffer.split(b"\n")
@@ -73,7 +81,7 @@ async def parse_sse(
             if not line:
                 if data:
                     yield ServerSentEvent(event, "\n".join(data))
-                event, data = None, []
+                event, data, size = None, [], 0
                 continue
             if line.startswith(":"):
                 yield ServerSentEvent(None, "", comment=True)
@@ -84,7 +92,10 @@ async def parse_sse(
                 event = value or None
             elif name == "data":
                 data.append(value)
+                size += len(raw)
             # `id` and `retry` are not used.
+        if size + len(buffer) > MAX_EVENT_BYTES:
+            raise BirdNetGoParseError("server-sent event is too large")
     # An event not ended by a blank line is discarded, as the SSE spec says.
 
 

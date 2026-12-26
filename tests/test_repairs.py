@@ -18,7 +18,7 @@ from custom_components.birdnet_go.api import (
     BirdNetGoAuthUnsupportedError,
     BirdNetGoClient,
 )
-from custom_components.birdnet_go.const import CONF_PASSWORD, DOMAIN
+from custom_components.birdnet_go.const import CONF_PASSWORD, CONF_URL, DOMAIN
 from custom_components.birdnet_go.repairs import async_update_issues, issue_id
 from tests.mock_server.server import MockBirdNet
 
@@ -99,9 +99,10 @@ async def test_guest_mode_created_then_cleared(
     assert issue.translation_key == "guest_mode"
     assert issue.translation_placeholders == {"title": "BirdNET-Go"}
 
-    # What Reconfigure does: store the password and reload.
-    hass.config_entries.async_update_entry(
-        entry, data={**data, CONF_PASSWORD: mock_birdnet.password}
+    result = await entry.start_reconfigure_flow(hass)
+    await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_URL: data[CONF_URL], CONF_PASSWORD: mock_birdnet.password},
     )
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED

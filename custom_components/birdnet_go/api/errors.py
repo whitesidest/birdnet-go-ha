@@ -50,6 +50,16 @@ class BirdNetGoNotFoundError(BirdNetGoResponseError):
         super().__init__(message, status)
 
 
+class BirdNetGoRangeError(BirdNetGoResponseError):
+    """The server answered 416: the requested byte range is outside the file."""
+
+    def __init__(
+        self, message: str, status: int = 416, content_range: str | None = None
+    ) -> None:
+        super().__init__(message, status)
+        self.content_range = content_range
+
+
 class BirdNetGoNotReadyError(BirdNetGoResponseError):
     """The server answered 503, for example a clip that is still being written."""
 

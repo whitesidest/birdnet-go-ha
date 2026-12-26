@@ -131,11 +131,20 @@ def resolve_entry(hass: HomeAssistant, entry_id: str | None) -> BirdNetGoConfigE
 
 
 def server_tz(coordinator: BirdNetGoCoordinator) -> tzinfo:
-    """The server's time zone: the offset of its health timestamp (§7.2)."""
+    """The server's time zone, as far as its health timestamp tells (§7.2).
+
+    The server only reports an offset. When Home Assistant's zone has that
+    offset at that moment, take them to be the same place: a named zone is
+    right on the other side of a DST change, a fixed offset is not.
+    """
+    local = dt_util.get_default_time_zone()
     data = coordinator.data
-    offset = data.health.utc_offset if data is not None else None
-    if offset is None:
-        return dt_util.get_default_time_zone()
+    health = data.health if data is not None else None
+    if health is None or health.timestamp is None:
+        return local
+    offset = health.utc_offset
+    if offset is None or health.timestamp.astimezone(local).utcoffset() == offset:
+        return local
     return timezone(offset)
 
 

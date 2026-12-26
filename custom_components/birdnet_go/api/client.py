@@ -23,6 +23,7 @@ from .errors import (
     BirdNetGoNotFoundError,
     BirdNetGoNotReadyError,
     BirdNetGoParseError,
+    BirdNetGoRangeError,
     BirdNetGoRateLimitError,
     BirdNetGoResponseError,
     BirdNetGoTimeoutError,
@@ -104,6 +105,10 @@ def _raise_for_status(response: aiohttp.ClientResponse, method: str, path: str) 
         raise _Unauthorized(message)
     if status == 404:
         raise BirdNetGoNotFoundError(message)
+    if status == 416:
+        raise BirdNetGoRangeError(
+            message, content_range=response.headers.get("Content-Range")
+        )
     if status == 429:
         raise BirdNetGoRateLimitError(message, retry_after)
     if status == 503:
@@ -532,17 +537,29 @@ class BirdNetGoClient:
                 path = "media/audio"
                 params = {"id": str(number)}
         headers = {"Range": range_header} if range_header else {}
-        return self._media(path, params, headers)
+        if kind is MediaKind.AUDIO:
+            # Audio is relayed at the listener's pace, so only a stall may end
+            # it: a total timeout would cut long clips off.
+            timeout = aiohttp.ClientTimeout(
+                total=None, sock_connect=REQUEST_TIMEOUT, sock_read=MEDIA_TIMEOUT
+            )
+        else:
+            timeout = aiohttp.ClientTimeout(total=MEDIA_TIMEOUT)
+        return self._media(path, params, headers, timeout)
 
     @asynccontextmanager
     async def _media(
-        self, path: str, params: dict[str, str] | None, headers: dict[str, str]
+        self,
+        path: str,
+        params: dict[str, str] | None,
+        headers: dict[str, str],
+        client_timeout: aiohttp.ClientTimeout,
     ) -> AsyncIterator[MediaResponse]:
         async with self._open(
             path,
             params=params,
             headers=headers,
-            client_timeout=aiohttp.ClientTimeout(total=MEDIA_TIMEOUT),
+            client_timeout=client_timeout,
         ) as response:
             yield MediaResponse(response, path)
 

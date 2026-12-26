@@ -70,7 +70,7 @@ async def test_migrate_v1(hass: HomeAssistant) -> None:
     }
     assert "token" not in entry.data
     assert entry.options == {"audio_level_interval": 30}
-    assert entry.unique_id == "Birdnet.Example:8080"
+    assert entry.unique_id == "birdnet.example:8080"
     assert entry.title == "BirdNET-Go"
     assert registry.async_get(uptime.entity_id) is None
     assert registry.async_get(kept.entity_id) is not None
@@ -222,3 +222,25 @@ async def test_future_entry_does_not_set_up(hass: HomeAssistant) -> None:
     entry = _v1_entry(hass, version=3)
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+@pytest.mark.parametrize(
+    ("unique_id", "taken", "expected"),
+    [
+        (None, False, "birdnet.example:8080"),
+        ("Birdnet.Example:8080", True, "Birdnet.Example:8080"),
+        (None, True, None),
+    ],
+)
+async def test_migrate_unique_id(
+    hass: HomeAssistant, unique_id: str | None, taken: bool, expected: str | None
+) -> None:
+    """The id takes today's form, but never one another entry already has."""
+    if taken:
+        MockConfigEntry(
+            domain=DOMAIN, unique_id="birdnet.example:8080", version=2
+        ).add_to_hass(hass)
+    entry = MockConfigEntry(domain=DOMAIN, version=1, unique_id=unique_id, data=V1_DATA)
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry)
+    assert entry.unique_id == expected

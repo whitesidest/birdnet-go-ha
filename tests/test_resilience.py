@@ -183,6 +183,11 @@ async def test_event_types_across_midnight_and_missing_history(
         # The next day it may be announced again.
         classifier._date -= timedelta(days=1)
         assert await classifier.async_type(flagged, False) == "new_this_year"
+        # "New this year" since last week is not news any more.
+        older = replace(
+            flagged, id=3, scientific_name="Older avis", days_this_year=5
+        )
+        assert await classifier.async_type(older, False) == "detection"
     lookup.assert_not_called()
 
     # Without flags, and with the row not in the history yet, it stays ordinary.

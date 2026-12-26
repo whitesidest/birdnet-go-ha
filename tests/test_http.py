@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -12,7 +13,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.birdnet_go.api import Detection, MediaKind
-from custom_components.birdnet_go.const import DOMAIN
+from custom_components.birdnet_go.const import DOMAIN, MEDIA_CONCURRENCY
 from custom_components.birdnet_go.http import (
     CONTENT_TYPES,
     DATA_MEDIA,
@@ -416,3 +417,57 @@ async def test_cache_is_bounded_and_dropped_on_unload(
     assert cache.items
     assert await hass.config_entries.async_unload(init_integration.entry_id)
     assert not cache.items
+
+
+# --- slow listeners and bad ranges ---------------------------------------------------
+
+
+async def test_slow_audio_listeners_do_not_starve_other_media(
+    hass: HomeAssistant, init_integration: MockConfigEntry, hass_client
+) -> None:
+    release = asyncio.Event()
+    real = init_integration.runtime_data.client.media
+
+    class Stalled:
+        status = 200
+        content_type = "audio/wav"
+        content_length = None
+        headers: dict[str, str] = {}  # noqa: RUF012
+
+        async def iter_chunks(self):
+            yield b"RIFF"
+            await release.wait()
+
+    @asynccontextmanager
+    async def media_of(kind, ident, **kwargs):
+        if kind is MediaKind.AUDIO:
+            yield Stalled()
+        else:
+            async with real(kind, ident, **kwargs) as response:
+                yield response
+
+    client = await hass_client()
+    with patch.object(init_integration.runtime_data.client, "media", media_of):
+        listeners = [
+            await client.get(_path(init_integration, "audio", 1))
+            for _ in range(MEDIA_CONCURRENCY + 1)
+        ]
+        async with asyncio.timeout(5):
+            image = await client.get(_path(init_integration, "species", CROW))
+        assert image.status == 200
+        release.set()
+        for listener in listeners:
+            assert await listener.read() == b"RIFF"
+
+
+async def test_unsatisfiable_range_is_passed_through(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_birdnet: MockBirdNet,
+    hass_client,
+) -> None:
+    client = await hass_client()
+    path = _path(init_integration, "audio", _detection_id(mock_birdnet))
+    response = await client.get(path, headers={"Range": "bytes=99999999-"})
+    assert response.status == 416
+    assert response.headers["Content-Range"] == f"bytes */{len(media.wav())}"

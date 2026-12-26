@@ -13,6 +13,7 @@ import pytest
 from custom_components.birdnet_go.api import (
     BirdNetGoAuthError,
     BirdNetGoConnectionError,
+    BirdNetGoParseError,
     ReconnectingStream,
     ServerSentEvent,
     StreamConnected,
@@ -75,8 +76,12 @@ async def test_parse_sse_frames() -> None:
 
 
 async def test_parse_sse_reads_response_content() -> None:
+    class Content:
+        def iter_any(self) -> AsyncIterator[bytes]:
+            return _chunks(b"event: heartbeat\ndata: {}\n\n")
+
     class Response:
-        content = _chunks(b"event: heartbeat\ndata: {}\n\n")
+        content = Content()
 
     assert await _collect(Response()) == [ServerSentEvent("heartbeat", "{}")]
 
@@ -271,3 +276,15 @@ async def test_cancel_leaves_no_task(sleeps: list[float]) -> None:
         await task
     assert script.closed == 1
     assert asyncio.all_tasks() == before
+
+
+@pytest.mark.parametrize(
+    "chunk", [b"x" * 65536, b"data: " + b"x" * 1000 + b"\n"], ids=["line", "event"]
+)
+async def test_parse_sse_refuses_an_endless_event(chunk: bytes) -> None:
+    async def endless() -> AsyncIterator[bytes]:
+        while True:
+            yield chunk
+
+    with pytest.raises(BirdNetGoParseError):
+        await _collect(endless())
