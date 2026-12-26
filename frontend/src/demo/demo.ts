@@ -8,6 +8,7 @@
 import "../index";
 import type { HomeAssistant, LovelaceCard } from "../types/ha";
 import { defineHaStubs } from "./ha-stubs";
+import { mountGallery } from "./gallery";
 import { createMockHass, DEMO_SCENARIOS, type DemoScenario } from "./mock-hass";
 import { THEMES } from "./themes";
 
@@ -16,6 +17,8 @@ defineHaStubs();
 export const DEMO_CARDS = ["detection", "stats", "species", "activity", "sources", "server"] as const;
 
 interface DemoSettings {
+  /** `cards`: every card. `components`: the shared component gallery. */
+  view: "cards" | "components";
   theme: "light" | "dark";
   state: DemoScenario;
   width: number;
@@ -26,6 +29,7 @@ function readSettings(): DemoSettings {
   const state = params.get("state") as DemoScenario | null;
   const width = Number(params.get("width"));
   return {
+    view: params.get("view") === "components" ? "components" : "cards",
     theme: params.get("theme") === "dark" ? "dark" : "light",
     state: state && DEMO_SCENARIOS.includes(state) ? state : "ready",
     width: Number.isFinite(width) && width >= 240 ? Math.min(width, 1200) : 420,
@@ -34,6 +38,7 @@ function readSettings(): DemoSettings {
 
 function writeSettings(settings: DemoSettings): void {
   const params = new URLSearchParams({
+    ...(settings.view === "components" ? { view: settings.view } : {}),
     theme: settings.theme,
     state: settings.state,
     width: String(settings.width),
@@ -58,6 +63,14 @@ function mountCards(): void {
   grid.replaceChildren();
   // A new mock connection per state, so every store starts fresh.
   hass = createMockHass({ scenario: settings.state, dark: settings.theme === "dark" });
+  grid.classList.toggle("gallery", settings.view === "components");
+  if (settings.view === "components") {
+    const gallery = document.createElement("div");
+    gallery.className = "cell";
+    grid.append(gallery);
+    mountGallery(gallery, hass);
+    return;
+  }
   for (const key of DEMO_CARDS) {
     const tag = `birdnet-go-${key}-card`;
     const card = document.createElement(tag) as LovelaceCard;
@@ -74,6 +87,15 @@ function mountCards(): void {
 }
 
 function bindControls(): void {
+  const view = document.querySelector<HTMLSelectElement>("#view");
+  if (view) {
+    view.value = settings.view;
+    view.addEventListener("change", () => {
+      settings = { ...settings, view: view.value as DemoSettings["view"] };
+      writeSettings(settings);
+      mountCards();
+    });
+  }
   const theme = document.querySelector<HTMLSelectElement>("#theme");
   const state = document.querySelector<HTMLSelectElement>("#state");
   const width = document.querySelector<HTMLInputElement>("#width");
