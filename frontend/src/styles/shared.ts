@@ -7,8 +7,8 @@ import { css } from "lit";
 
 export const typography = css`
   .bn-hero-name {
-    font-size: 22px;
-    line-height: 28px;
+    font-size: var(--bn-hero-size, 22px);
+    line-height: var(--bn-hero-line, 28px);
     font-weight: 500;
   }
   .bn-figure {
@@ -45,10 +45,16 @@ export const typography = css`
   .bn-wrap {
     overflow-wrap: anywhere;
   }
+  /*
+   * The hero size steps down at narrow width (§17.3). It is set as custom
+   * properties so shared components inside the card (bn-species-name) follow
+   * it without measuring anything themselves.
+   */
   @container bn (max-width: 339px) {
-    .bn-hero-name {
-      font-size: 20px;
-      line-height: 26px;
+    .bn-content,
+    .bn-notice {
+      --bn-hero-size: 20px;
+      --bn-hero-line: 26px;
     }
   }
 `;
@@ -90,10 +96,18 @@ export const utilities = css`
   .bn-button:hover {
     background: var(--bn-accent-wash);
   }
+  .bn-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
   .bn-rule {
     border: none;
     border-top: 1px solid var(--bn-rule);
     margin: 0;
+  }
+  /* A region that runs edge to edge, through the card padding. */
+  .bn-bleed {
+    margin-inline: calc(-1 * var(--bn-gap));
   }
 `;
 

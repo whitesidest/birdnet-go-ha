@@ -32,6 +32,15 @@ export const tokens = css`
     --bn-gap-s: 8px;
 
     --bn-duration: 200ms;
+
+    /*
+     * Ink on top of media. A spectrogram is an image with its own colours
+     * (dark, whatever the theme), so the marks drawn over it cannot follow
+     * the theme. Themes may override the three --birdnet-go-* variables.
+     */
+    --bn-on-media: var(--birdnet-go-on-media-color, #fff);
+    --bn-media-ink: var(--birdnet-go-media-ink-color, #14171a);
+    --bn-media-scrim: var(--birdnet-go-media-scrim-color, rgb(0 0 0 / 0.64));
   }
 
   @supports not (color: color-mix(in oklab, red, blue)) {

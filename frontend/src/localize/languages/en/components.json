@@ -1,0 +1,42 @@
+{
+  "component": {
+    "count": {
+      "detections_one": "{count} detection",
+      "detections_other": "{count} detections"
+    },
+    "confidence": {
+      "text": "{value} confidence"
+    },
+    "credit": {
+      "photo": "Photo:"
+    },
+    "badge": {
+      "new": "New",
+      "year": "New this year",
+      "season": "New this season"
+    },
+    "meter": {
+      "warn": "high",
+      "bad": "critical"
+    },
+    "level": {
+      "label": "Sound level",
+      "clipping": "Clipping",
+      "unavailable": "Level unavailable"
+    },
+    "ribbon": {
+      "range": "{start} to {end}",
+      "cell": "{range}: {count}",
+      "caption": "Detections by hour",
+      "summary": "{total} by hour. Busiest hour {range} with {count}.",
+      "summary_empty": "No detections by hour."
+    },
+    "player": {
+      "label": "Recording",
+      "spectrogram": "Spectrogram: {label}",
+      "playing": "Playing, {current} of {total}",
+      "paused": "Paused, {current} of {total}",
+      "pending": "Recording is still being saved"
+    }
+  }
+}

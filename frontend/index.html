@@ -54,11 +54,118 @@
         margin: 0 0 6px 2px;
         font-family: ui-monospace, monospace;
       }
+
+      /* Component gallery (?view=components). */
+      #cards.gallery .cell {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .specimen {
+        background: var(--card-background-color);
+        border: 1px solid var(--divider-color);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .specimen > header {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--divider-color);
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+      }
+      .specimen > header code {
+        font-family: ui-monospace, monospace;
+        color: var(--primary-text-color);
+      }
+      .specimen .stage {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 16px;
+      }
+      .specimen .stage > bn-spectrogram-player:not(.padded) {
+        margin-inline: -16px;
+      }
+      .specimen .stage > bn-spectrogram-player:first-child:not(.padded) {
+        margin-top: -16px;
+      }
+      .specimen .stage > bn-spectrogram-player.padded {
+        --bn-player-inset: 0px;
+      }
+      .specimen .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+      .specimen .row.top {
+        align-items: flex-start;
+      }
+      .specimen .row.wrap {
+        flex-wrap: wrap;
+        gap: 8px 16px;
+      }
+      .specimen .row.body,
+      .specimen .meters,
+      .specimen .cap {
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .specimen .cap {
+        flex: none;
+        color: var(--secondary-text-color);
+      }
+      .specimen .grow {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+      .specimen .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .specimen .meters {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 8px 16px;
+        align-items: center;
+      }
+      .specimen .meters bn-meter {
+        --bn-meter-figure-width: 6ch;
+      }
+      .specimen .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+        gap: 16px;
+      }
+      .specimen button.plain {
+        min-height: 44px;
+        padding: 0 12px;
+        border: none;
+        border-radius: 8px;
+        background: none;
+        color: var(--primary-text-color);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
     <header>
       <h1>BirdNET-Go cards</h1>
+      <label>View
+        <select id="view">
+          <option value="cards">Cards</option>
+          <option value="components">Components</option>
+        </select>
+      </label>
       <label>Theme
         <select id="theme">
           <option value="light">Light</option>
