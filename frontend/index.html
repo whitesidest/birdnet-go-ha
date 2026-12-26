@@ -55,6 +55,12 @@
         font-family: ui-monospace, monospace;
       }
 
+      /* Dashboard strategy (?view=dashboard): a full page, no card grid. */
+      #cards.dashboard {
+        display: block;
+        padding: 0;
+      }
+
       /* Component gallery (?view=components). */
       #cards.gallery .cell {
         display: flex;
@@ -164,6 +170,7 @@
         <select id="view">
           <option value="cards">Cards</option>
           <option value="components">Components</option>
+          <option value="dashboard">Dashboard</option>
         </select>
       </label>
       <label>Theme

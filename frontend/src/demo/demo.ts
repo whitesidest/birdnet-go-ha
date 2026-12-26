@@ -9,6 +9,7 @@ import "../index";
 import type { HomeAssistant, LovelaceCard } from "../types/ha";
 import { defineHaStubs } from "./ha-stubs";
 import { mountGallery } from "./gallery";
+import { mountDashboard, withEntries } from "./dashboard";
 import { createMockHass, DEMO_SCENARIOS, type DemoScenario } from "./mock-hass";
 import { THEMES } from "./themes";
 
@@ -17,8 +18,11 @@ defineHaStubs();
 export const DEMO_CARDS = ["detection", "stats", "species", "activity", "sources", "server"] as const;
 
 interface DemoSettings {
-  /** `cards`: every card. `components`: the shared component gallery. */
-  view: "cards" | "components";
+  /**
+   * `cards`: every card. `components`: the shared component gallery.
+   * `dashboard`: the dashboard strategy's output as a full page.
+   */
+  view: "cards" | "components" | "dashboard";
   theme: "light" | "dark";
   state: DemoScenario;
   width: number;
@@ -29,7 +33,9 @@ function readSettings(): DemoSettings {
   const state = params.get("state") as DemoScenario | null;
   const width = Number(params.get("width"));
   return {
-    view: params.get("view") === "components" ? "components" : "cards",
+    view: params.get("view") === "components" || params.get("view") === "dashboard"
+      ? (params.get("view") as DemoSettings["view"])
+      : "cards",
     theme: params.get("theme") === "dark" ? "dark" : "light",
     state: state && DEMO_SCENARIOS.includes(state) ? state : "ready",
     width: Number.isFinite(width) && width >= 240 ? Math.min(width, 1200) : 420,
@@ -38,12 +44,19 @@ function readSettings(): DemoSettings {
 
 function writeSettings(settings: DemoSettings): void {
   const params = new URLSearchParams({
-    ...(settings.view === "components" ? { view: settings.view } : {}),
+    ...(settings.view !== "cards" ? { view: settings.view } : {}),
+    ...(entriesParam() !== null ? { entries: String(entriesParam()) } : {}),
     theme: settings.theme,
     state: settings.state,
     width: String(settings.width),
   });
   history.replaceState(null, "", `?${params.toString()}`);
+}
+
+/** `?entries=0|1|2`: how many servers the dashboard view finds. */
+function entriesParam(): number | null {
+  const value = new URLSearchParams(location.search).get("entries");
+  return value === null ? null : Math.max(0, Math.min(2, Number(value) || 0));
 }
 
 let settings = readSettings();
@@ -64,6 +77,12 @@ function mountCards(): void {
   // A new mock connection per state, so every store starts fresh.
   hass = createMockHass({ scenario: settings.state, dark: settings.theme === "dark" });
   grid.classList.toggle("gallery", settings.view === "components");
+  grid.classList.toggle("dashboard", settings.view === "dashboard");
+  if (settings.view === "dashboard") {
+    const count = entriesParam() ?? 1;
+    void mountDashboard(grid, withEntries(hass, count, settings.state === "guest"));
+    return;
+  }
   if (settings.view === "components") {
     const gallery = document.createElement("div");
     gallery.className = "cell";

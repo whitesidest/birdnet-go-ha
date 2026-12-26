@@ -124,12 +124,13 @@ export class BirdnetGoActivityDayChart extends BnElement {
       .totals .hours {
         height: ${STRIP_HEIGHT}px;
       }
+      /* A faint wash, lighter than the empty heat cells (--bn-track), so the
+         night reads as context behind the columns, not as data. */
       .night {
         position: absolute;
         top: 0;
         bottom: 0;
-        background: var(--bn-track);
-        opacity: 0.7;
+        background: color-mix(in oklab, var(--bn-text) 3.5%, transparent);
       }
       .sun-line {
         position: absolute;
@@ -790,7 +791,7 @@ export class BirdnetGoActivityDayChart extends BnElement {
   private renderTable(day: DayModel, rows: SpeciesStats[]): TemplateResult {
     const hass = this.resolvedHass;
     const locale = hass?.locale;
-    return html`<table class="sr-only">
+    return html`<div class="sr-only"><table>
       <caption>
         ${this.summary()}
       </caption>
@@ -816,7 +817,7 @@ export class BirdnetGoActivityDayChart extends BnElement {
             </tr>`,
         )}
       </tbody>
-    </table>`;
+    </table></div>`;
   }
 }
 

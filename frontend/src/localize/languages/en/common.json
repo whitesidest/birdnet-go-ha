@@ -66,15 +66,5 @@
       "description": "Status, resources and version of the BirdNET-Go server.",
       "title": "BirdNET-Go server"
     }
-  },
-  "placeholder": {
-    "coming_soon": "This card is not finished yet.",
-    "latest": "Latest: {name}",
-    "summary": "{detections} detections and {species} species today",
-    "section_now": "Now",
-    "section_today": "Today",
-    "section_station": "Station",
-    "no_entries": "No BirdNET-Go server is set up. Add the BirdNET-Go integration under Settings → Devices & services.",
-    "choose_entry": "Several BirdNET-Go servers are set up ({entries}). Set `entry_id` in this view's strategy to choose one."
   }
 }

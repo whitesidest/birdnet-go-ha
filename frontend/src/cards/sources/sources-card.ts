@@ -206,13 +206,17 @@ export class BirdnetGoSourcesCard extends BirdnetGoBaseCard<SourcesCardConfig> {
             </div>`
           : nothing}
         ${level
-          ? html`<bn-level-meter
-              .hass=${this.hass}
-              .level=${level.level}
-              .clipping=${level.clipping}
-              .unavailable=${level.unavailable}
-              .label=${this.localize("card.sources.level_label", { name: source.name })}
-            ></bn-level-meter>`
+          ? html`<div class="level">
+              <span class="level-cap" aria-hidden="true">${this.localize("card.sources.level_caption")}</span>
+              <bn-level-meter
+                .hass=${this.hass}
+                .level=${level.level}
+                .clipping=${level.clipping}
+                .unavailable=${level.unavailable}
+                .label=${this.localize("card.sources.level_label", { name: source.name })}
+                title=${this.localize("card.sources.level_hint")}
+              ></bn-level-meter>
+            </div>`
           : nothing}
         ${today === null
           ? nothing

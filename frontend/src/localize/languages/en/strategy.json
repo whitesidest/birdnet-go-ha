@@ -1,0 +1,26 @@
+{
+  "strategy": {
+    "title": "BirdNET-Go",
+    "section": {
+      "now": "Now",
+      "today": "Today",
+      "station": "Station"
+    },
+    "all_hidden": "Every card of this view is hidden. Remove some cards from `hide` in the view's strategy to show them.",
+    "no_entries": {
+      "title": "Connect a BirdNET-Go server",
+      "body": "This dashboard shows the birds your BirdNET-Go server hears: the latest detection with its spectrogram, today's species, activity through the day and the state of each microphone. No BirdNET-Go server is connected to Home Assistant yet.",
+      "action": "Add the BirdNET-Go integration",
+      "manual": "Or go to **Settings → Devices & services → Add integration** and search for BirdNET-Go. This dashboard fills in by itself once the server is added."
+    },
+    "unknown_entry": {
+      "title": "BirdNET-Go server not found",
+      "body": "No BirdNET-Go server has the entry id `{entry_id}`. It may have been removed.",
+      "choose": "Set `entry_id` in the strategy to one of these servers, or remove it to use the first one:"
+    },
+    "error": {
+      "title": "BirdNET-Go is unavailable",
+      "body": "The list of BirdNET-Go servers could not be loaded ({message}). Reload the page to try again."
+    }
+  }
+}

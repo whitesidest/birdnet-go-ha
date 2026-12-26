@@ -193,7 +193,7 @@ describe("birdnet-go-activity-card: day view", () => {
     expect((root2.activeElement as HTMLElement).dataset.c).toBe("23");
     expect([...root2.querySelectorAll("[role='grid'] [tabindex='0']")]).toHaveLength(1);
     // The same numbers in a hidden table.
-    const table = root2.querySelector("table.sr-only");
+    const table = root2.querySelector(".sr-only > table");
     expect(table?.querySelectorAll("tbody tr")).toHaveLength(7);
     expect(table?.querySelectorAll("thead th")).toHaveLength(26);
   });

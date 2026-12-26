@@ -358,7 +358,7 @@ export class BirdnetGoActivityWeekChart extends BnElement {
             .message=${this.emptyMessage}
           ></bn-state>`
         : nothing}
-      <table class="sr-only">
+      <div class="sr-only"><table>
         <caption>
           ${this.summary()}
         </caption>
@@ -377,7 +377,7 @@ export class BirdnetGoActivityWeekChart extends BnElement {
               </tr>`,
           )}
         </tbody>
-      </table>
+      </table></div>
       <bn-tooltip manual .hass=${this.hass}></bn-tooltip>
     `;
   }
