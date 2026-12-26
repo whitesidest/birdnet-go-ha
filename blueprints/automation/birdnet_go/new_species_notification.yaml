@@ -1,0 +1,111 @@
+blueprint:
+  name: "BirdNET-Go: new species notification"
+  description: >-
+    Sends a notification with the bird's photo when BirdNET-Go reports a species
+    for the first time ever. It can also tell you about the first of the year,
+    the first of the season, or every detection.
+  domain: automation
+  source_url: https://github.com/whitesidest/birdnet-go-ha/blob/main/blueprints/automation/birdnet_go/new_species_notification.yaml
+  homeassistant:
+    min_version: 2025.2.0
+  input:
+    event_entity:
+      name: Detection event entity
+      description: >-
+        "BirdNET-Go Detection" covers every source. Pick one source's
+        "Detection" entity to hear only about that microphone.
+      selector:
+        entity:
+          filter:
+            integration: birdnet_go
+            domain: event
+    image_entity:
+      name: Photo entity
+      description: >-
+        The "Last detection" image of the same device as the event entity above.
+      selector:
+        entity:
+          filter:
+            integration: birdnet_go
+            domain: image
+    notify_action:
+      name: Notify action
+      description: >-
+        The action that sends the notification, for example
+        notify.mobile_app_your_phone. A notify group works too. Find the name
+        under Developer tools, Actions.
+      selector:
+        text:
+    event_types:
+      name: Notify about
+      description: Which kinds of detection send a notification.
+      default:
+        - new_species
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: New species (first time ever)
+              value: new_species
+            - label: First of the year
+              value: new_this_year
+            - label: First of the season
+              value: new_this_season
+            - label: Every other detection (can be very frequent)
+              value: detection
+    min_confidence:
+      name: Minimum confidence
+      description: Ignore detections below this confidence.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
+
+mode: queued
+max: 10
+
+triggers:
+  - trigger: state
+    entity_id: !input event_entity
+
+variables:
+  image_entity: !input image_entity
+  event_types: !input event_types
+  min_confidence: !input min_confidence
+
+conditions:
+  # A restart or reload restores the last event: that is not a new detection.
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none
+         and trigger.to_state is not none
+         and trigger.from_state.state != 'unavailable'
+         and trigger.to_state.state not in ['unavailable', 'unknown']
+         and trigger.from_state.state != trigger.to_state.state }}
+  - condition: template
+    value_template: >-
+      {{ trigger.to_state.attributes.event_type in event_types
+         and trigger.to_state.attributes.confidence | float(0) * 100
+             >= min_confidence | float(0) }}
+
+actions:
+  - variables:
+      bird: "{{ trigger.to_state.attributes.common_name }}"
+      titles:
+        new_species: "New species"
+        new_this_year: "First of the year"
+        new_this_season: "First of the season"
+        detection: "Bird heard"
+  - action: !input notify_action
+    data:
+      title: "{{ titles[trigger.to_state.attributes.event_type] }}: {{ bird }}"
+      message: >-
+        {{ bird }} ({{ trigger.to_state.attributes.scientific_name }}),
+        {{ (trigger.to_state.attributes.confidence | float(0) * 100) | round(0) | int }}%
+        confidence{% if trigger.to_state.attributes.source %} on
+        {{ trigger.to_state.attributes.source }}{% endif %}.
+      data:
+        image: "{{ state_attr(image_entity, 'entity_picture') }}"

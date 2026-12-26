@@ -53,6 +53,7 @@ before upgrading from 0.2.0.**
   versions and unsupported sign-in methods.
 - Options to choose which sources to monitor.
 - Release zips installed through HACS.
+- A blueprint for new-species notifications with the bird's photo.
 
 ### Changed
 
