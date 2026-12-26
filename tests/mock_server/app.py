@@ -356,11 +356,13 @@ async def detections(request: web.Request) -> web.Response:
 
 async def species_daily(request: web.Request) -> web.Response:
     state = _state(request)
-    if _date(request.query.get("date"), date.today()) != date.today():
+    day = _date(request.query.get("date"), date.today())
+    if day > date.today():
         return web.json_response([])
+    source = state.daily if day == date.today() else state.daily_for(day)
     floor = _int(request, "min_confidence", 0) / 100
     rows = sorted(
-        (r for r in state.daily if r["max_confidence"] >= floor),
+        (r for r in source if r["max_confidence"] >= floor),
         key=lambda r: r["count"],
         reverse=True,
     )
@@ -403,14 +405,24 @@ async def time_daily(request: web.Request) -> web.Response:
         _date(request.query.get("start_date"), end - timedelta(days=6)),
         end - timedelta(days=366),
     )
-    history = [row["count"] for row in load_fixture("time_daily")["data"]]
+    species = request.query.get("species")
+    wanted = state.find_species(species) if species else None
+    per_day: dict[date, int] = {}
+    if species:
+        # One species: counted from the detections the mock knows about.
+        for det in state.detections:
+            if det.common_name == wanted:
+                day = det.when.date()
+                per_day[day] = per_day.get(day, 0) + 1
     data = []
     day = end
     while day >= start:
-        if day == today:
+        if species:
+            count = per_day.get(day, 0)
+        elif day == today:
             count = sum(r["count"] for r in state.daily)
         else:
-            count = history[(today - day).days % len(history)]
+            count = state.history_count(day)
         data.append({"date": day.isoformat(), "count": count})
         day -= timedelta(days=1)
     return web.json_response(
@@ -444,23 +456,70 @@ def _detection_id(request: web.Request, value: str) -> int:
     return int(value)
 
 
+def _not_ready(request: web.Request, kind: str, ident: str) -> None:
+    """``503`` while a test has marked this media as not ready yet."""
+    not_ready = _state(request).not_ready
+    if (kind, ident) in not_ready:
+        retry_after = not_ready[(kind, ident)]
+        headers = {} if retry_after is None else {"Retry-After": str(retry_after)}
+        raise web.HTTPServiceUnavailable(text="not ready", headers=headers)
+
+
 async def media_image(request: web.Request) -> web.Response:
     name = request.match_info["name"]
     if _state(request).find_species(name) is None:
         raise web.HTTPNotFound(text="species not found")
+    _not_ready(request, "species", name)
     return web.Response(body=media.png(name), content_type="image/png")
 
 
 async def spectrogram(request: web.Request) -> web.Response:
     number = _detection_id(request, request.match_info["id"])
+    _not_ready(request, "spectrogram", str(number))
     return web.Response(
         body=media.png(f"spectrogram-{number}", 256, 128), content_type="image/png"
     )
 
 
+def _byte_range(header: str, size: int) -> tuple[int, int] | None:
+    """``(first, last)`` of a single ``bytes=`` range; ``None`` if unusable."""
+    unit, _, spec = header.partition("=")
+    if unit.strip() != "bytes" or "," in spec:
+        return None
+    first_text, _, last_text = spec.strip().partition("-")
+    try:
+        if not first_text:  # suffix range: the last N bytes
+            length = int(last_text)
+            return (max(0, size - length), size - 1) if length > 0 else None
+        first = int(first_text)
+        last = int(last_text) if last_text else size - 1
+    except ValueError:
+        return None
+    if first >= size or last < first:
+        return None
+    return first, min(last, size - 1)
+
+
 async def media_audio(request: web.Request) -> web.Response:
-    _detection_id(request, request.query.get("id", ""))
-    return web.Response(body=media.wav(), content_type="audio/wav")
+    number = _detection_id(request, request.query.get("id", ""))
+    _not_ready(request, "audio", str(number))
+    body = media.wav()
+    headers = {"Accept-Ranges": "bytes"}
+    if header := request.headers.get("Range"):
+        span = _byte_range(header, len(body))
+        if span is None:
+            raise web.HTTPRequestRangeNotSatisfiable(
+                headers={"Content-Range": f"bytes */{len(body)}"}
+            )
+        first, last = span
+        headers["Content-Range"] = f"bytes {first}-{last}/{len(body)}"
+        return web.Response(
+            status=206,
+            body=body[first : last + 1],
+            content_type="audio/wav",
+            headers=headers,
+        )
+    return web.Response(body=body, content_type="audio/wav", headers=headers)
 
 
 # --- SSE ---------------------------------------------------------------------

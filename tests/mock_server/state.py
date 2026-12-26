@@ -135,6 +135,8 @@ class MockState:
         self.codes: dict[str, float] = {}  # single-use code -> expiry
         self.subscribers: set[Subscriber] = set()
         self.requests: deque[dict[str, Any]] = deque(maxlen=1000)
+        # (kind, ident) -> Retry-After seconds (None: no header); see app.py.
+        self.not_ready: dict[tuple[str, str], int | None] = {}
         self._load()
 
     # --- loading ---------------------------------------------------------
@@ -259,6 +261,84 @@ class MockState:
             if wanted in (common.casefold(), scientific.casefold()):
                 return common
         return None
+
+    def history_count(self, day: date) -> int:
+        """Detections on a past day, from the captured ``time/daily`` history."""
+        history = [row["count"] for row in load_fixture("time_daily")["data"]]
+        return history[(date.today() - day).days % len(history)]
+
+    def daily_for(self, day: date) -> list[dict[str, Any]]:
+        """``species/daily`` rows of a past day.
+
+        Built from the detections the mock knows for that day; days before the
+        captured history get rows shaped like today's, scaled to the day's
+        ``time/daily`` count, so charts of past days have something to show.
+        """
+        rows = self._daily_from_detections(day)
+        return rows or self._daily_synthetic(day)
+
+    def _daily_synthetic(self, day: date) -> list[dict[str, Any]]:
+        total = self.history_count(day)
+        weight = sum(r["count"] for r in self.daily) or 1
+        rows = []
+        for template in sorted(self.daily, key=lambda r: r["count"], reverse=True):
+            count = round(total * template["count"] / weight)
+            if count <= 0:
+                continue
+            hourly = [
+                round(n * count / template["count"]) for n in template["hourly_counts"]
+            ]
+            peak = max(range(24), key=lambda h: template["hourly_counts"][h])
+            hourly[peak] += count - sum(hourly)
+            if hourly[peak] < 0:
+                hourly = [0] * 24
+                hourly[peak] = count
+            hours = [h for h, n in enumerate(hourly) if n > 0]
+            rows.append(
+                {
+                    "scientific_name": template["scientific_name"],
+                    "common_name": template["common_name"],
+                    "species_code": template["species_code"],
+                    "count": count,
+                    "hourly_counts": hourly,
+                    "high_confidence": template["high_confidence"],
+                    "max_confidence": template["max_confidence"],
+                    "first_heard": f"{hours[0]:02d}:00:00",
+                    "latest_heard": f"{hours[-1]:02d}:59:00",
+                    "thumbnail_url": self.image_path(template["scientific_name"]),
+                    "days_since_first_seen": DAYS_KNOWN,
+                }
+            )
+        return rows
+
+    def _daily_from_detections(self, day: date) -> list[dict[str, Any]]:
+        rows: dict[str, dict[str, Any]] = {}
+        for det in self.detections:
+            if det.when.date() != day:
+                continue
+            clock = det.when.strftime("%H:%M:%S")
+            row = rows.get(det.common_name)
+            if row is None:
+                row = rows[det.common_name] = {
+                    "scientific_name": det.scientific_name,
+                    "common_name": det.common_name,
+                    "species_code": det.species_code,
+                    "count": 0,
+                    "hourly_counts": [0] * 24,
+                    "high_confidence": False,
+                    "max_confidence": 0.0,
+                    "first_heard": clock,
+                    "latest_heard": clock,
+                    "thumbnail_url": self.image_path(det.scientific_name),
+                    "days_since_first_seen": DAYS_KNOWN,
+                }
+            row["count"] += 1
+            row["hourly_counts"][det.when.hour] += 1
+            row["first_heard"] = min(row["first_heard"], clock)
+            row["latest_heard"] = max(row["latest_heard"], clock)
+            row["max_confidence"] = max(row["max_confidence"], det.confidence)
+            row["high_confidence"] = row["max_confidence"] >= 0.8
+        return list(rows.values())
 
     # --- new detections --------------------------------------------------
 

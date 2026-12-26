@@ -65,6 +65,15 @@ class MockBirdNet:
     def expire_sessions(self) -> None:
         self.state.sessions.clear()
 
+    def media_not_ready(
+        self, kind: str, ident: str | int, retry_after: int | None = 5
+    ) -> None:
+        """Answer ``503`` for this media (``species``, ``spectrogram``, ``audio``)."""
+        self.state.not_ready[(kind, str(ident))] = retry_after
+
+    def media_ready(self, kind: str, ident: str | int) -> None:
+        self.state.not_ready.pop((kind, str(ident)), None)
+
     def disconnect_streams(self) -> None:
         self.state.close_streams()
 
