@@ -1,0 +1,108 @@
+# serializer version: 1
+# name: test_diagnostics[private]
+  dict({
+    'access': dict({
+      'mode': 'password',
+      'private_mode': True,
+      'security_enabled': True,
+      'via_bypass': False,
+    }),
+    'coordinator': dict({
+      'counts': dict({
+        'detections_today': '<volatile>',
+        'detections_week': '<volatile>',
+        'pending': 0,
+        'recent': '<volatile>',
+        'species_today': '<volatile>',
+        'species_total': '<volatile>',
+        'species_week': '<volatile>',
+      }),
+      'last_exception': None,
+      'last_run': dict({
+        'backfill': '<volatile>',
+        'fast': '<volatile>',
+        'health': '<volatile>',
+        'slow': '<volatile>',
+      }),
+      'last_update_success': True,
+    }),
+    'entry': dict({
+      'data': dict({
+        'password': '**REDACTED**',
+        'url': '**REDACTED**',
+        'verify_ssl': True,
+      }),
+      'minor_version': 1,
+      'options': dict({
+        'excluded_sources': '**REDACTED**',
+      }),
+      'title': '**REDACTED**',
+      'unique_id': '**REDACTED**',
+      'version': 2,
+    }),
+    'server': dict({
+      'build_date': '2026-07-16T20:04:17+00:00',
+      'cpu_percent': 99.87500000279397,
+      'database_status': 'connected',
+      'disk_free_gb': 9.180862426757812,
+      'disk_total_gb': 48.914520263671875,
+      'disk_used_percent': 80.21318745934455,
+      'memory_total_mb': 4096.0,
+      'memory_used_mb': 1477.142578125,
+      'memory_used_percent': 36.06305122375488,
+      'status': 'healthy',
+      'uptime_seconds': '<volatile>',
+      'version': '20260716',
+    }),
+    'sources': list([
+      dict({
+        'aliases': dict({
+          'registry_ids': 1,
+          'urls': 1,
+        }),
+        'excluded': False,
+        'has_detection': True,
+        'index': 'source_1',
+        'last_seen': '<volatile>',
+        'present': True,
+        'type': 'rtsp',
+      }),
+      dict({
+        'aliases': dict({
+          'registry_ids': 1,
+          'urls': 1,
+        }),
+        'excluded': False,
+        'has_detection': True,
+        'index': 'source_2',
+        'last_seen': '<volatile>',
+        'present': True,
+        'type': 'rtsp',
+      }),
+      dict({
+        'aliases': dict({
+          'registry_ids': 1,
+          'urls': 1,
+        }),
+        'excluded': True,
+        'has_detection': True,
+        'index': 'source_3',
+        'last_seen': '<volatile>',
+        'present': True,
+        'type': 'rtsp',
+      }),
+    ]),
+    'streams': dict({
+      'audio': dict({
+        'connected': True,
+        'reconnects': 0,
+        'seconds_since_last_event': '<volatile>',
+      }),
+      'detection': dict({
+        'connected': True,
+        'reconnects': 0,
+        'seconds_since_last_event': '<volatile>',
+      }),
+    }),
+  })
+# ---

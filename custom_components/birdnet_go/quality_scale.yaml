@@ -1,0 +1,120 @@
+# Self-assessment against the Home Assistant Integration Quality Scale
+# (https://developers.home-assistant.io/docs/core/integration-quality-scale/).
+#
+# For information only: hassfest validates this file for core integrations and
+# skips custom ones, and manifest.json declares no quality_scale. A rule is
+# "done" only if the code on main does it; "todo" comments name the issue
+# (tracked in issue 25) expected to close the gap. Re-assess before v1.0.
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling: done
+  brands:
+    status: done
+    comment: >-
+      The icon and logo ship in brand/, which Home Assistant 2026.3 and later
+      reads. They are not in home-assistant/brands, so older versions show a
+      placeholder.
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency:
+    status: exempt
+    comment: No requirements; the API client is part of the integration.
+  docs-actions:
+    status: todo
+    comment: The actions are not documented yet (issue 21).
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions of its own.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions:
+    status: todo
+    comment: Issue 21.
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers of its own.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: todo
+    comment: The README covers only part of the options (issue 21).
+  docs-installation-parameters:
+    status: todo
+    comment: The README describes the v0.2.0 fields (issue 21).
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates:
+    status: todo
+    comment: Set for event and image; sensor and binary_sensor are missing it (issue 8).
+  reauthentication-flow: done
+  test-coverage:
+    status: todo
+    comment: Some modules are still below 95% (issue 12).
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: todo
+    comment: >-
+      Not implemented. Whether BirdNET-Go advertises anything discoverable has
+      not been investigated.
+  discovery-update-info:
+    status: todo
+    comment: Depends on discovery.
+  docs-data-update:
+    status: todo
+    comment: Issue 21.
+  docs-examples: done
+  docs-known-limitations:
+    status: todo
+    comment: Issue 21.
+  docs-supported-devices:
+    status: todo
+    comment: Supported BirdNET-Go versions are not documented yet (issue 21).
+  docs-supported-functions:
+    status: todo
+    comment: The README lists the v0.2.0 entities only (issue 21).
+  docs-troubleshooting:
+    status: todo
+    comment: Issue 21.
+  docs-use-cases:
+    status: todo
+    comment: Issue 21.
+  dynamic-devices: done
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: todo
+    comment: Only the spectrogram image is; sensors have not been reviewed (issue 8).
+  entity-translations:
+    status: todo
+    comment: The uptime sensor still has a hardcoded name (issue 8).
+  exception-translations: done
+  icon-translations:
+    status: todo
+    comment: There is no icons.json yet (issue 8).
+  reconfiguration-flow: done
+  repair-issues: done
+  stale-devices: done
+
+  # Platinum
+  async-dependency:
+    status: done
+    comment: The bundled client is asyncio only.
+  inject-websession: done
+  strict-typing:
+    status: todo
+    comment: mypy is strict for api/ only.
