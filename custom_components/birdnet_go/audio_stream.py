@@ -18,10 +18,11 @@ flush time would usually miss it, and averaging would flatten it into the noise
 floor. Clipping latches for the window, because a single clipped buffer is the
 thing worth surfacing.
 """
+
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable
+import logging
 from typing import Any
 
 import aiohttp

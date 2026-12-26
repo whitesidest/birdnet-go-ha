@@ -1,10 +1,9 @@
 """Config flow for the BirdNET-Go integration."""
+
 from __future__ import annotations
 
 import logging
 from typing import Any
-
-import voluptuous as vol
 
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -14,6 +13,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+import voluptuous as vol
 
 from .api import BirdNetApiError, BirdNetAuthError, BirdNetClient
 from .const import (

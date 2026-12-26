@@ -1,4 +1,5 @@
 """Async REST client for the BirdNET-Go v2 API."""
+
 from __future__ import annotations
 
 from typing import Any
