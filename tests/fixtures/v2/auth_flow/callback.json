@@ -1,0 +1,24 @@
+{
+ "status": 302,
+ "location": "/ui/",
+ "set_cookie_names": [
+  "_gothic_session",
+  "_gothic_session"
+ ],
+ "set_cookie": [
+  "_gothic_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+  "_gothic_session=REDACTED; Path=/; Expires=Sat, 02 Jan 2027 17:44:43 GMT; Max-Age=604800; HttpOnly; Secure; SameSite=Lax"
+ ],
+ "cookies": [
+  {
+   "name": "_gothic_session",
+   "max_age": "604800",
+   "expires": true,
+   "httponly": true,
+   "secure": true,
+   "samesite": "Lax",
+   "path": "/",
+   "cleared": false
+  }
+ ]
+}

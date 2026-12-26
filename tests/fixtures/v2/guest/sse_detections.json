@@ -1,0 +1,121 @@
+[
+ {
+  "event": "connected",
+  "data": {
+   "clientId": "iBD6SQTe",
+   "message": "Connected to detection stream",
+   "type": "detections"
+  }
+ },
+ {
+  "event": "pending",
+  "data": [
+   {
+    "species": "American Crow",
+    "scientificName": "Corvus brachyrhynchos",
+    "thumbnail": "/api/v2/media/image/Corvus%20brachyrhynchos",
+    "status": "approved",
+    "firstDetected": 1798306855,
+    "audioCapturedAt": 1798306854,
+    "lastUpdated": 1798306859,
+    "source": "Front Yard",
+    "sourceID": "rtsp_24de803e",
+    "bestModelID": "Perch_V2",
+    "hitCount": 2
+   },
+   {
+    "species": "American Crow",
+    "scientificName": "Corvus brachyrhynchos",
+    "thumbnail": "/api/v2/media/image/Corvus%20brachyrhynchos",
+    "status": "active",
+    "firstDetected": 1798306857,
+    "audioCapturedAt": 1798306856,
+    "lastUpdated": 1798306861,
+    "source": "Guest Gate",
+    "sourceID": "rtsp_adf898c6",
+    "bestModelID": "Perch_V2",
+    "hitCount": 2
+   }
+  ]
+ },
+ {
+  "event": "detection",
+  "data": {
+   "id": 84998,
+   "date": "2026-12-26",
+   "time": "09:40:53",
+   "scientificName": "Corvus brachyrhynchos",
+   "commonName": "American Crow",
+   "speciesCode": "amecro",
+   "confidence": 0.84,
+   "latitude": 0,
+   "longitude": 0,
+   "clipName": "corvus_brachyrhynchos_84p_20261226T094053Z_32s.wav",
+   "source": {
+    "id": "rtsp_24de803e",
+    "displayName": "Front Yard"
+   },
+   "beginTime": "2026-12-26T09:40:42-08:00",
+   "endTime": "2026-12-26T09:41:11-08:00",
+   "locked": false,
+   "birdImage": {
+    "url": "https://static.avicommons.org/amecro-339534323-320.jpg",
+    "scientificName": "Corvus brachyrhynchos",
+    "licenseName": "CC0 1.0 Universal",
+    "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "authorName": "Adam Jackson",
+    "sourceProvider": "avicommons"
+   },
+   "timestamp": "2026-12-26T09:41:15.112264677-08:00",
+   "eventType": "new_detection",
+   "daysSinceFirstSeen": 163
+  }
+ },
+ {
+  "event": "pending",
+  "data": [
+   {
+    "species": "American Crow",
+    "scientificName": "Corvus brachyrhynchos",
+    "thumbnail": "/api/v2/media/image/Corvus%20brachyrhynchos",
+    "status": "active",
+    "firstDetected": 1798306857,
+    "audioCapturedAt": 1798306856,
+    "lastUpdated": 1798306861,
+    "source": "Guest Gate",
+    "sourceID": "rtsp_adf898c6",
+    "bestModelID": "Perch_V2",
+    "hitCount": 2
+   }
+  ]
+ },
+ {
+  "event": "pending",
+  "data": [
+   {
+    "species": "American Crow",
+    "scientificName": "Corvus brachyrhynchos",
+    "thumbnail": "/api/v2/media/image/Corvus%20brachyrhynchos",
+    "status": "approved",
+    "firstDetected": 1798306857,
+    "audioCapturedAt": 1798306856,
+    "lastUpdated": 1798306861,
+    "source": "Guest Gate",
+    "sourceID": "rtsp_adf898c6",
+    "bestModelID": "Perch_V2",
+    "hitCount": 2
+   }
+  ]
+ },
+ {
+  "event": "pending",
+  "data": []
+ },
+ {
+  "event": "heartbeat",
+  "data": {
+   "clients": 2,
+   "timestamp": 1798306878
+  }
+ }
+]

@@ -1,0 +1,90 @@
+[
+ {
+  "scientific_name": "Corvus brachyrhynchos",
+  "common_name": "American Crow",
+  "species_code": "amecro",
+  "count": 552,
+  "first_heard": "2026-12-20T06:44:15-08:00",
+  "last_heard": "2026-12-26T09:42:58-08:00",
+  "avg_confidence": 0.7754347826086957,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Corvus%20brachyrhynchos"
+ },
+ {
+  "scientific_name": "Haemorhous mexicanus",
+  "common_name": "House Finch",
+  "species_code": "houfin",
+  "count": 206,
+  "first_heard": "2026-12-20T07:21:26-08:00",
+  "last_heard": "2026-12-26T09:35:00-08:00",
+  "avg_confidence": 0.7757281553398059,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Haemorhous%20mexicanus"
+ },
+ {
+  "scientific_name": "Sayornis nigricans",
+  "common_name": "Black Phoebe",
+  "species_code": "blkpho",
+  "count": 111,
+  "first_heard": "2026-12-20T06:39:24-08:00",
+  "last_heard": "2026-12-26T08:26:32-08:00",
+  "avg_confidence": 0.8110810810810811,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Sayornis%20nigricans"
+ },
+ {
+  "scientific_name": "Corvus corax",
+  "common_name": "Common Raven",
+  "species_code": "comrav",
+  "count": 100,
+  "first_heard": "2026-12-20T01:15:23-08:00",
+  "last_heard": "2026-12-25T20:54:10-08:00",
+  "avg_confidence": 0.6707,
+  "max_confidence": 0.97,
+  "thumbnail_url": "/api/v2/media/image/Corvus%20corax"
+ },
+ {
+  "scientific_name": "Anas crecca",
+  "common_name": "Green-winged Teal",
+  "species_code": "gnwtea",
+  "count": 75,
+  "first_heard": "2026-12-20T06:33:33-08:00",
+  "last_heard": "2026-12-26T08:47:13-08:00",
+  "avg_confidence": 0.8428,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Anas%20crecca"
+ },
+ {
+  "scientific_name": "Melozone aberti",
+  "common_name": "Abert's Towhee",
+  "species_code": "abetow",
+  "count": 71,
+  "first_heard": "2026-12-20T03:03:23-08:00",
+  "last_heard": "2026-12-26T09:42:42-08:00",
+  "avg_confidence": 0.7798591549295775,
+  "max_confidence": 0.99,
+  "thumbnail_url": "/api/v2/media/image/Melozone%20aberti"
+ },
+ {
+  "scientific_name": "Catherpes mexicanus",
+  "common_name": "Canyon Wren",
+  "species_code": "canwre",
+  "count": 42,
+  "first_heard": "2026-12-20T09:46:10-08:00",
+  "last_heard": "2026-12-26T09:31:28-08:00",
+  "avg_confidence": 0.8573809523809524,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Catherpes%20mexicanus"
+ },
+ {
+  "scientific_name": "Myadestes townsendi",
+  "common_name": "Townsend's Solitaire",
+  "species_code": "towsol",
+  "count": 38,
+  "first_heard": "2026-12-20T19:43:13-08:00",
+  "last_heard": "2026-12-26T08:28:09-08:00",
+  "avg_confidence": 0.8423684210526315,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Myadestes%20townsendi"
+ }
+]

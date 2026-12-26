@@ -1,0 +1,22 @@
+{
+ "sources": [
+  {
+   "id": "rtsp_e0f5dcab",
+   "name": "Deck",
+   "type": "rtsp",
+   "state": "inactive"
+  },
+  {
+   "id": "rtsp_24de803e",
+   "name": "Front Yard",
+   "type": "rtsp",
+   "state": "inactive"
+  },
+  {
+   "id": "rtsp_adf898c6",
+   "name": "Guest Gate",
+   "type": "rtsp",
+   "state": "inactive"
+  }
+ ]
+}

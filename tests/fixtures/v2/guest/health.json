@@ -1,0 +1,23 @@
+{
+ "build_date": "2026-07-16T20:04:17Z",
+ "database_status": "connected",
+ "environment": "production",
+ "status": "healthy",
+ "system": {
+  "cpu_usage": 98.8792029906841,
+  "disk_space": {
+   "free_gb": 9.181018829345703,
+   "total_gb": 48.914520263671875,
+   "used_percent": 80.2128503767761
+  },
+  "memory": {
+   "total_mb": 4096,
+   "used_mb": 1518.921875,
+   "used_percent": 37.08305358886719
+  }
+ },
+ "timestamp": "2026-12-26T09:43:55-08:00",
+ "uptime": "247h28m28.449661656s",
+ "uptime_seconds": 890908.449661656,
+ "version": "20260716"
+}
