@@ -1,4 +1,8 @@
-"""Binary sensor platform for BirdNET-Go."""
+"""Binary sensor platform for BirdNET-Go.
+
+B2 port of the v0.2.0 binary sensors onto the new coordinator: same keys and
+unique ids. B4 rewrites this module (§9.2, §9.3).
+"""
 
 from __future__ import annotations
 
@@ -7,218 +11,186 @@ from typing import Any
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
+    BinarySensorEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
+from .api import Detection
 from .const import (
-    DOMAIN,
     SIGNAL_AUDIO_LEVEL,
     SIGNAL_DETECTION,
+    SIGNAL_SOURCES,
     SIGNAL_STREAM_STATE,
     SOURCE_ACTIVE_WINDOW,
 )
-from .coordinator import BirdNetCoordinator
-from .entity import BirdNetHubEntity, BirdNetSourceEntity
+from .entity import BirdNetGoHubEntity, BirdNetGoSourceEntity
+from .runtime import BirdNetGoConfigEntry
+
+ONLINE = BinarySensorEntityDescription(
+    key="online", device_class=BinarySensorDeviceClass.CONNECTIVITY
+)
+STREAM_CONNECTED = BinarySensorEntityDescription(
+    key="stream_connected",
+    device_class=BinarySensorDeviceClass.CONNECTIVITY,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+RECENTLY_ACTIVE = BinarySensorEntityDescription(
+    key="recently_active", device_class=BinarySensorDeviceClass.SOUND
+)
+AUDIO_CLIPPING = BinarySensorEntityDescription(
+    key="audio_clipping",
+    device_class=BinarySensorDeviceClass.PROBLEM,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: BirdNetGoConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up BirdNET-Go binary sensors."""
-    stored = hass.data[DOMAIN][entry.entry_id]
-    coordinator: BirdNetCoordinator = stored["coordinator"]
-    audio_enabled = bool(stored.get("audio_interval"))
+    coordinator = entry.runtime_data.coordinator
+    audio_enabled = coordinator.audio_level_interval > 0
 
     entities: list[BinarySensorEntity] = [
-        BirdNetOnlineSensor(coordinator, entry.entry_id),
-        BirdNetStreamSensor(coordinator, entry.entry_id),
+        BirdNetGoOnlineSensor(coordinator, ONLINE),
+        BirdNetGoStreamSensor(coordinator, STREAM_CONNECTED),
     ]
-
     known: set[str] = set()
 
-    def _source_entities(keys: list[str]) -> list[BinarySensorEntity]:
+    def _source_entities() -> list[BinarySensorEntity]:
         built: list[BinarySensorEntity] = []
-        for key in keys:
-            if key in known:
+        for source in coordinator.registry.monitored():
+            if source.key in known:
                 continue
-            known.add(key)
-            built.append(BirdNetSourceActiveSensor(coordinator, entry.entry_id, key))
+            known.add(source.key)
+            built.append(
+                BirdNetGoRecentlyActiveSensor(coordinator, source.key, RECENTLY_ACTIVE)
+            )
             if audio_enabled:
                 built.append(
-                    BirdNetSourceClippingSensor(coordinator, entry.entry_id, key)
+                    BirdNetGoClippingSensor(coordinator, source.key, AUDIO_CLIPPING)
                 )
         return built
 
-    entities.extend(_source_entities(list(coordinator.sources)))
+    entities.extend(_source_entities())
     async_add_entities(entities)
 
     @callback
-    def _discover(_arg: Any = None) -> None:
-        if new := _source_entities(list(coordinator.sources)):
+    def _discover() -> None:
+        if new := _source_entities():
             async_add_entities(new)
 
     entry.async_on_unload(
-        async_dispatcher_connect(
-            hass, f"{SIGNAL_DETECTION}_{entry.entry_id}", _discover
-        )
+        async_dispatcher_connect(hass, SIGNAL_SOURCES.format(entry.entry_id), _discover)
     )
-    entry.async_on_unload(coordinator.async_add_listener(_discover))
 
 
-class BirdNetOnlineSensor(BirdNetHubEntity, BinarySensorEntity):
-    """Whether BirdNET-Go reports itself healthy."""
+class BirdNetGoOnlineSensor(BirdNetGoHubEntity, BinarySensorEntity):
+    """On when the last refresh succeeded and the server reports healthy."""
 
-    _attr_name = "Online"
-    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
-
-    def __init__(self, coordinator: BirdNetCoordinator, entry_id: str) -> None:
-        super().__init__(coordinator, entry_id)
-        self._attr_unique_id = f"{entry_id}_online"
+    @property
+    def available(self) -> bool:
+        return True
 
     @property
     def is_on(self) -> bool:
-        health = (self.coordinator.data or {}).get("health") or {}
-        return health.get("status") == "healthy"
+        data = self.coordinator.data
+        return bool(
+            self.coordinator.last_update_success
+            and data is not None
+            and data.health.status == "healthy"
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        health = (self.coordinator.data or {}).get("health") or {}
-        return {
-            "status": health.get("status"),
-            "environment": health.get("environment"),
-            "build_date": health.get("build_date"),
-        }
+        data = self.coordinator.data
+        return {"status": data.health.status if data else None}
 
 
-class BirdNetStreamSensor(BirdNetHubEntity, BinarySensorEntity):
-    """Whether the live SSE detection stream is currently connected.
+class BirdNetGoStreamSensor(BirdNetGoHubEntity, BinarySensorEntity):
+    """Whether the live detection stream is connected."""
 
-    Diagnostic: if this is off, detections are not arriving in real time even
-    though the polled counters keep updating.
-    """
-
-    _attr_name = "Detection Stream"
-    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, coordinator: BirdNetCoordinator, entry_id: str) -> None:
-        super().__init__(coordinator, entry_id)
-        self._attr_unique_id = f"{entry_id}_stream_connected"
+    @property
+    def available(self) -> bool:
+        return True
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"{SIGNAL_STREAM_STATE}_{self._entry_id}",
-                self._on_state,
+                SIGNAL_STREAM_STATE.format(self.entry_id),
+                self.async_write_ha_state,
             )
         )
-
-    @callback
-    def _on_state(self, _connected: bool) -> None:
-        self.async_write_ha_state()
 
     @property
     def is_on(self) -> bool:
         return self.coordinator.stream_connected
 
 
-class BirdNetSourceActiveSensor(BirdNetSourceEntity, BinarySensorEntity):
-    """Whether this source produced a detection recently.
-
-    Birds are bursty, so this is a liveness hint over a generous window, not a
-    silence detector — a quiet microphone at night is normal, not a fault.
-    """
-
-    _attr_name = "Recently Active"
-    _attr_device_class = BinarySensorDeviceClass.SOUND
-
-    def __init__(
-        self, coordinator: BirdNetCoordinator, entry_id: str, source_key: str
-    ) -> None:
-        super().__init__(coordinator, entry_id, source_key)
-        self._attr_unique_id = f"{entry_id}_{source_key}_recently_active"
+class BirdNetGoRecentlyActiveSensor(BirdNetGoSourceEntity, BinarySensorEntity):
+    """Whether this source produced a detection in the last 30 minutes."""
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"{SIGNAL_DETECTION}_{self._entry_id}",
+                SIGNAL_DETECTION.format(self.entry_id),
                 self._on_detection,
             )
         )
 
     @callback
-    def _on_detection(self, source_key: str) -> None:
-        if source_key == self._source_key:
+    def _on_detection(
+        self, _detection: Detection, source_key: str | None, _is_new: bool
+    ) -> None:
+        if source_key == self.source_key:
             self.async_write_ha_state()
 
     @property
     def is_on(self) -> bool:
         det = self.detection
-        if not det:
+        if det is None:
             return False
-        ts = dt_util.parse_datetime(str(det.get("timestamp") or ""))
-        if ts is None:
-            return False
-        if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=dt_util.UTC)
-        return (dt_util.utcnow() - dt_util.as_utc(ts)) < SOURCE_ACTIVE_WINDOW
+        return dt_util.utcnow() - det.detected_at < SOURCE_ACTIVE_WINDOW
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {
-            "stream_url": self._source.get("url"),
-            "enabled": self._source.get("enabled"),
-            "models": self._source.get("models"),
-        }
+        source = self.source
+        return {"source_type": source.type if source else None}
 
 
-class BirdNetSourceClippingSensor(BirdNetSourceEntity, BinarySensorEntity):
-    """Whether this source's audio clipped during the last flush window.
-
-    Latched rather than sampled: one clipped buffer in the window is enough to
-    report, because clipping means the microphone gain is set too high and
-    detections from that source will be degraded.
-    """
-
-    _attr_name = "Audio Clipping"
-    _attr_device_class = BinarySensorDeviceClass.PROBLEM
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(
-        self, coordinator: BirdNetCoordinator, entry_id: str, source_key: str
-    ) -> None:
-        super().__init__(coordinator, entry_id, source_key)
-        self._attr_unique_id = f"{entry_id}_{source_key}_audio_clipping"
+class BirdNetGoClippingSensor(BirdNetGoSourceEntity, BinarySensorEntity):
+    """Whether this source's audio clipped during the last window."""
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"{SIGNAL_AUDIO_LEVEL}_{self._entry_id}",
+                SIGNAL_AUDIO_LEVEL.format(self.entry_id),
                 self._on_levels,
             )
         )
 
     @callback
-    def _on_levels(self, changed: set[str]) -> None:
-        if self._source_key in changed:
+    def _on_levels(self, changed: frozenset[str]) -> None:
+        if self.source_key in changed:
             self.async_write_ha_state()
 
     @property
     def available(self) -> bool:
-        return self.coordinator.audio_stream_connected
+        return super().available and bool(self.coordinator.audio_stream_connected)
 
     @property
     def is_on(self) -> bool:
-        entry = self.coordinator.audio_levels.get(self._source_key)
-        return bool(entry and entry.get("clipping"))
+        level = self.coordinator.audio_levels.get(self.source_key)
+        return bool(level and level.clipping)

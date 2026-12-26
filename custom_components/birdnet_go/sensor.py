@@ -1,17 +1,22 @@
-"""Sensor platform for BirdNET-Go."""
+"""Sensor platform for BirdNET-Go.
+
+B2 port of the v0.2.0 sensors onto the new coordinator: same keys and unique
+ids. B4 rewrites this module to the full §9.2/§9.3 entity set.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
-import logging
 from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
+    SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
@@ -21,447 +26,324 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SIGNAL_AUDIO_LEVEL, SIGNAL_DETECTION
-from .coordinator import BirdNetCoordinator, parse_uptime
-from .entity import BirdNetHubEntity, BirdNetSourceEntity
+from .api import Detection
+from .const import SIGNAL_AUDIO_LEVEL, SIGNAL_DETECTION, SIGNAL_SOURCES
+from .coordinator import BirdNetGoCoordinator, CoordinatorData
+from .entity import BirdNetGoEntity, BirdNetGoHubEntity, BirdNetGoSourceEntity
+from .runtime import BirdNetGoConfigEntry
 
-_LOGGER = logging.getLogger(__name__)
-
-
-def _iso(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        parsed = dt_util.parse_datetime(str(value))
-    except (TypeError, ValueError):
-        return None
-    if parsed is None:
-        return None
-    return (
-        dt_util.as_utc(parsed) if parsed.tzinfo else parsed.replace(tzinfo=dt_util.UTC)
-    )
+SPECIES_ROWS_MAX = 50
 
 
-# --- hub sensors ---------------------------------------------------------
-# key, name, icon, unit, device_class, state_class, entity_category, value_fn
+def _round(value: float | None, digits: int) -> float | None:
+    return round(value, digits) if value is not None else None
 
-HUB_SENSORS: list[dict[str, Any]] = [
-    {
-        "key": "species_today",
-        "name": "Species Today",
-        "icon": "mdi:bird",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "value": lambda d: d.get("species_today"),
-        # `species` is a table-ready list (species/count/last/conf/new) so
-        # dashboards can render a breakdown without extra template sensors.
-        "attrs": lambda d: {
-            "species": d.get("species_today_list") or [],
-            "detections": d.get("detections_today") or 0,
+
+@dataclass(frozen=True, kw_only=True)
+class HubSensorDescription(SensorEntityDescription):
+    value_fn: Callable[[CoordinatorData], Any]
+    attrs_fn: Callable[[CoordinatorData], dict[str, Any]] | None = None
+
+
+def _today_rows(data: CoordinatorData) -> list[dict[str, Any]]:
+    return [
+        {
+            "species": s.common_name,
+            "scientific_name": s.scientific_name,
+            "count": s.count,
+            "last": s.latest_heard.isoformat() if s.latest_heard else None,
+            "conf": round((s.max_confidence or 0) * 100),
+            "new": s.first_seen_today,
+        }
+        for s in data.species_today[:SPECIES_ROWS_MAX]
+    ]
+
+
+def _week_rows(data: CoordinatorData) -> list[dict[str, Any]]:
+    rows = sorted(data.species_week, key=lambda s: s.count, reverse=True)
+    return [
+        {
+            "species": s.common_name,
+            "scientific_name": s.scientific_name,
+            "count": s.count,
+            "last": s.last_heard.isoformat() if s.last_heard else None,
+            "conf": round((s.max_confidence or 0) * 100),
+        }
+        for s in rows[:SPECIES_ROWS_MAX]
+    ]
+
+
+HUB_SENSORS: tuple[HubSensorDescription, ...] = (
+    HubSensorDescription(
+        key="species_today",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda d: d.species_today_count,
+        attrs_fn=lambda d: {
+            "species": _today_rows(d),
+            "detections": d.detections_today,
         },
-    },
-    {
-        "key": "species_week",
-        "name": "Species This Week",
-        "icon": "mdi:calendar-week",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "value": lambda d: d.get("species_week"),
-        "attrs": lambda d: {"species": d.get("species_week_list") or []},
-    },
-    {
-        "key": "species_total",
-        "name": "Species All Time",
-        "icon": "mdi:format-list-bulleted",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "value": lambda d: d.get("species_total"),
-    },
-    {
-        "key": "detections_today",
-        "name": "Detections Today",
-        "icon": "mdi:counter",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "value": lambda d: d.get("detections_today"),
-    },
-    {
-        "key": "new_species_today",
-        "name": "New Species Today",
-        "icon": "mdi:star-outline",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "value": lambda d: d.get("new_species_today"),
-        "attrs": lambda d: {"species": d.get("new_species_today_names") or []},
-    },
-    {
-        "key": "cpu_usage",
-        "name": "CPU Usage",
-        "unit": PERCENTAGE,
-        "icon": "mdi:cpu-64-bit",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "entity_category": EntityCategory.DIAGNOSTIC,
-        "value": lambda d: round(
-            float(((d.get("health") or {}).get("system") or {}).get("cpu_usage") or 0),
-            1,
+    ),
+    HubSensorDescription(
+        key="species_week",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda d: d.species_week_count,
+        attrs_fn=lambda d: {"species": _week_rows(d)},
+    ),
+    HubSensorDescription(
+        key="species_total",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda d: d.species_total,
+    ),
+    HubSensorDescription(
+        key="detections_today",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda d: d.detections_today,
+    ),
+    HubSensorDescription(
+        key="new_species_today",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda d: len(d.new_species_today),
+        attrs_fn=lambda d: {"species": [s.common_name for s in d.new_species_today]},
+    ),
+    HubSensorDescription(
+        key="cpu_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: _round(d.health.cpu_percent, 1),
+    ),
+    HubSensorDescription(
+        key="memory_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: _round(d.health.memory_used_percent, 1),
+    ),
+    HubSensorDescription(
+        key="disk_free",
+        native_unit_of_measurement=UnitOfInformation.GIGABYTES,
+        device_class=SensorDeviceClass.DATA_SIZE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: _round(d.health.disk_free_gb, 2),
+    ),
+    # Legacy, remove with B4: `started` replaces it and B3's migration
+    # removes the registry entry (§8.2).
+    HubSensorDescription(
+        key="uptime",
+        name="Uptime",
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        device_class=SensorDeviceClass.DURATION,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: (
+            round(d.health.uptime_seconds) if d.health.uptime_seconds else None
         ),
-    },
-    {
-        "key": "memory_usage",
-        "name": "Memory Usage",
-        "unit": PERCENTAGE,
-        "icon": "mdi:memory",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "entity_category": EntityCategory.DIAGNOSTIC,
-        "value": lambda d: round(
-            float(
-                (((d.get("health") or {}).get("system") or {}).get("memory") or {}).get(
-                    "used_percent"
-                )
-                or 0
-            ),
-            1,
-        ),
-    },
-    {
-        "key": "disk_free",
-        "name": "Disk Free",
-        "unit": UnitOfInformation.GIGABYTES,
-        "device_class": SensorDeviceClass.DATA_SIZE,
-        "state_class": SensorStateClass.MEASUREMENT,
-        "entity_category": EntityCategory.DIAGNOSTIC,
-        "value": lambda d: round(
-            float(
-                (
-                    ((d.get("health") or {}).get("system") or {}).get("disk_space")
-                    or {}
-                ).get("free_gb")
-                or 0
-            ),
-            2,
-        ),
-    },
-    {
-        "key": "uptime",
-        "name": "Uptime",
-        "unit": UnitOfTime.SECONDS,
-        "device_class": SensorDeviceClass.DURATION,
-        "icon": "mdi:clock-outline",
-        "entity_category": EntityCategory.DIAGNOSTIC,
-        "value": lambda d: (
-            round(v)
-            if (
-                v := parse_uptime(
-                    (d.get("health") or {}).get("uptime_seconds")
-                    or (d.get("health") or {}).get("uptime")
-                )
-            )
-            else None
-        ),
-    },
-    {
-        "key": "version",
-        "name": "Version",
-        "icon": "mdi:tag-outline",
-        "entity_category": EntityCategory.DIAGNOSTIC,
-        "value": lambda d: (d.get("health") or {}).get("version"),
-    },
-    {
-        "key": "database_status",
-        "name": "Database Status",
-        "icon": "mdi:database-outline",
-        "entity_category": EntityCategory.DIAGNOSTIC,
-        "value": lambda d: (d.get("health") or {}).get("database_status"),
-    },
-]
+    ),
+    HubSensorDescription(
+        key="version",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.health.version,
+    ),
+    HubSensorDescription(
+        key="database_status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.health.database_status,
+    ),
+)
+
+LAST_DETECTION = SensorEntityDescription(key="last_detection")
+LAST_SPECIES = SensorEntityDescription(key="last_species")
+LAST_CONFIDENCE = SensorEntityDescription(
+    key="last_confidence",
+    native_unit_of_measurement=PERCENTAGE,
+    state_class=SensorStateClass.MEASUREMENT,
+)
+LAST_HEARD = SensorEntityDescription(
+    key="last_heard", device_class=SensorDeviceClass.TIMESTAMP
+)
+SOUND_LEVEL = SensorEntityDescription(
+    key="sound_level",
+    native_unit_of_measurement=PERCENTAGE,
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=0,
+)
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: BirdNetGoConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up BirdNET-Go sensors."""
-    stored = hass.data[DOMAIN][entry.entry_id]
-    coordinator: BirdNetCoordinator = stored["coordinator"]
-    audio_enabled = bool(stored.get("audio_interval"))
+    coordinator = entry.runtime_data.coordinator
+    audio_enabled = coordinator.audio_level_interval > 0
 
     entities: list[SensorEntity] = [
-        BirdNetHubSensor(coordinator, entry.entry_id, spec) for spec in HUB_SENSORS
+        BirdNetGoHubSensor(coordinator, description) for description in HUB_SENSORS
     ]
-    entities.append(BirdNetLastDetectionSensor(coordinator, entry.entry_id))
+    entities.append(BirdNetGoLastDetectionSensor(coordinator, LAST_DETECTION))
 
     known: set[str] = set()
 
-    def _source_entities(keys: list[str]) -> list[SensorEntity]:
+    def _source_entities() -> list[SensorEntity]:
         built: list[SensorEntity] = []
-        for key in keys:
-            if key in known:
+        for source in coordinator.registry.monitored():
+            if source.key in known:
                 continue
-            known.add(key)
-            built.append(BirdNetSourceSpeciesSensor(coordinator, entry.entry_id, key))
+            known.add(source.key)
             built.append(
-                BirdNetSourceConfidenceSensor(coordinator, entry.entry_id, key)
+                BirdNetGoLastSpeciesSensor(coordinator, source.key, LAST_SPECIES)
             )
-            built.append(BirdNetSourceLastHeardSensor(coordinator, entry.entry_id, key))
+            built.append(
+                BirdNetGoLastConfidenceSensor(coordinator, source.key, LAST_CONFIDENCE)
+            )
+            built.append(BirdNetGoLastHeardSensor(coordinator, source.key, LAST_HEARD))
             if audio_enabled:
                 built.append(
-                    BirdNetSourceSoundLevelSensor(coordinator, entry.entry_id, key)
+                    BirdNetGoSoundLevelSensor(coordinator, source.key, SOUND_LEVEL)
                 )
         return built
 
-    entities.extend(_source_entities(list(coordinator.sources)))
+    entities.extend(_source_entities())
     async_add_entities(entities)
 
     @callback
-    def _discover(_source_key: str | None = None) -> None:
-        """Add entities for a source that appeared after setup."""
-        new = _source_entities(list(coordinator.sources))
-        if new:
+    def _discover() -> None:
+        if new := _source_entities():
             async_add_entities(new)
 
     entry.async_on_unload(
-        async_dispatcher_connect(
-            hass, f"{SIGNAL_DETECTION}_{entry.entry_id}", _discover
-        )
+        async_dispatcher_connect(hass, SIGNAL_SOURCES.format(entry.entry_id), _discover)
     )
-    entry.async_on_unload(coordinator.async_add_listener(_discover))
 
 
-class BirdNetHubSensor(BirdNetHubEntity, SensorEntity):
-    """A server-level sensor described by a HUB_SENSORS spec."""
+class BirdNetGoHubSensor(BirdNetGoHubEntity, SensorEntity):
+    """A server-level sensor."""
 
-    def __init__(
-        self, coordinator: BirdNetCoordinator, entry_id: str, spec: dict[str, Any]
-    ) -> None:
-        super().__init__(coordinator, entry_id)
-        self._spec = spec
-        self._attr_unique_id = f"{entry_id}_{spec['key']}"
-        self._attr_translation_key = spec["key"]
-        self._attr_name = spec["name"]
-        self._attr_icon = spec.get("icon")
-        self._attr_native_unit_of_measurement = spec.get("unit")
-        self._attr_device_class = spec.get("device_class")
-        self._attr_state_class = spec.get("state_class")
-        self._attr_entity_category = spec.get("entity_category")
+    entity_description: HubSensorDescription
 
     @property
     def native_value(self) -> Any:
-        try:
-            return self._spec["value"](self.coordinator.data or {})
-        except (TypeError, ValueError, AttributeError):  # defensive
-            return None
+        return self.entity_description.value_fn(self.coordinator.data)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        if fn := self._spec.get("attrs"):
-            try:
-                return fn(self.coordinator.data or {})
-            except (TypeError, ValueError, AttributeError):
-                return None
-        return None
-
-
-class BirdNetLastDetectionSensor(BirdNetHubEntity, SensorEntity):
-    """Most recent detection across every source."""
-
-    _attr_name = "Last Detection"
-    _attr_icon = "mdi:bird"
-
-    def __init__(self, coordinator: BirdNetCoordinator, entry_id: str) -> None:
-        super().__init__(coordinator, entry_id)
-        self._attr_unique_id = f"{entry_id}_last_detection"
-
-    @property
-    def native_value(self) -> str | None:
-        det = self.coordinator.last_detection_any
-        return det.get("commonName") if det else None
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        det = self.coordinator.last_detection_any
-        if not det:
+        if (fn := self.entity_description.attrs_fn) is None:
             return None
-        return _detection_attrs(det, self.coordinator)
+        return fn(self.coordinator.data)
 
 
-class _SourceSensorBase(BirdNetSourceEntity, SensorEntity):
-    """Shared wiring: re-render when this source gets a detection."""
+def _detection_attrs(
+    detection: Detection, coordinator: BirdNetGoCoordinator
+) -> dict[str, Any]:
+    """§9.7 attributes of the detection sensors."""
+    source = coordinator.registry.resolve(detection.source)
+    return {
+        "scientific_name": detection.scientific_name,
+        "species_code": detection.species_code,
+        "confidence": round(detection.confidence * 100, 1),
+        "source": source.name if source else None,
+        "source_key": source.key if source else None,
+        "detection_id": detection.id,
+        "detected_at": detection.detected_at.isoformat(),
+        "is_new_species": detection.is_new_species,
+        "days_since_first_seen": detection.days_since_first_seen,
+        "verified": detection.verified,
+    }
+
+
+class _PushedMixin(BirdNetGoEntity):
+    """Re-render when a detection arrives (for this source, if any)."""
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"{SIGNAL_DETECTION}_{self._entry_id}",
+                SIGNAL_DETECTION.format(self.entry_id),
                 self._on_detection,
             )
         )
 
     @callback
-    def _on_detection(self, source_key: str) -> None:
-        if source_key == self._source_key:
+    def _on_detection(
+        self, _detection: Detection, source_key: str | None, _is_new: bool
+    ) -> None:
+        own: str | None = getattr(self, "source_key", None)
+        if own is None or source_key == own:
             self.async_write_ha_state()
 
 
-class BirdNetSourceSpeciesSensor(_SourceSensorBase):
-    """Last species heard on this source.
+class BirdNetGoLastDetectionSensor(BirdNetGoHubEntity, _PushedMixin, SensorEntity):
+    """Most recent detection across every source."""
 
-    Unlike the MQTT sensors this replaces, the value PERSISTS: a detection on a
-    different microphone can never blank this one.
-    """
+    @property
+    def native_value(self) -> str | None:
+        latest = self.coordinator.latest
+        return latest.common_name if latest else None
 
-    _attr_name = "Last Species"
-    _attr_icon = "mdi:bird"
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        latest = self.coordinator.latest
+        return _detection_attrs(latest, self.coordinator) if latest else None
 
-    def __init__(
-        self, coordinator: BirdNetCoordinator, entry_id: str, source_key: str
-    ) -> None:
-        super().__init__(coordinator, entry_id, source_key)
-        self._attr_unique_id = f"{entry_id}_{source_key}_last_species"
+
+class BirdNetGoLastSpeciesSensor(BirdNetGoSourceEntity, _PushedMixin, SensorEntity):
+    """Last species heard on this source; a detection elsewhere never blanks it."""
 
     @property
     def native_value(self) -> str | None:
         det = self.detection
-        return det.get("commonName") if det else None
+        return det.common_name if det else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         det = self.detection
-        if not det:
-            return None
-        return _detection_attrs(det, self.coordinator)
+        return _detection_attrs(det, self.coordinator) if det else None
 
 
-class BirdNetSourceConfidenceSensor(_SourceSensorBase):
+class BirdNetGoLastConfidenceSensor(BirdNetGoSourceEntity, _PushedMixin, SensorEntity):
     """Confidence of this source's most recent detection."""
-
-    _attr_name = "Last Confidence"
-    _attr_icon = "mdi:percent"
-    _attr_native_unit_of_measurement = PERCENTAGE
-    _attr_state_class = SensorStateClass.MEASUREMENT
-
-    def __init__(
-        self, coordinator: BirdNetCoordinator, entry_id: str, source_key: str
-    ) -> None:
-        super().__init__(coordinator, entry_id, source_key)
-        self._attr_unique_id = f"{entry_id}_{source_key}_last_confidence"
 
     @property
     def native_value(self) -> float | None:
         det = self.detection
-        if not det:
-            return None
-        try:
-            return round(float(det.get("confidence") or 0) * 100, 1)
-        except (TypeError, ValueError):
-            return None
+        return round(det.confidence * 100, 1) if det else None
 
 
-class BirdNetSourceLastHeardSensor(_SourceSensorBase):
-    """Timestamp of this source's most recent detection."""
-
-    _attr_name = "Last Heard"
-    _attr_icon = "mdi:clock-outline"
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
-
-    def __init__(
-        self, coordinator: BirdNetCoordinator, entry_id: str, source_key: str
-    ) -> None:
-        super().__init__(coordinator, entry_id, source_key)
-        self._attr_unique_id = f"{entry_id}_{source_key}_last_heard"
+class BirdNetGoLastHeardSensor(BirdNetGoSourceEntity, _PushedMixin, SensorEntity):
+    """When this source last detected something."""
 
     @property
     def native_value(self) -> datetime | None:
         det = self.detection
-        return _iso(det.get("timestamp")) if det else None
+        return det.detected_at if det else None
 
 
-def _detection_attrs(
-    det: dict[str, Any], coordinator: BirdNetCoordinator
-) -> dict[str, Any]:
-    """Attribute payload shared by the species sensors."""
-    try:
-        confidence = round(float(det.get("confidence") or 0) * 100, 1)
-    except (TypeError, ValueError):
-        confidence = None
-    source_key = coordinator.source_key_for(det)
-    return {
-        "scientific_name": det.get("scientificName"),
-        "species_code": det.get("speciesCode"),
-        "confidence": confidence,
-        "source": coordinator.sources.get(source_key, {}).get("name", source_key),
-        "detection_id": det.get("id"),
-        "timestamp": det.get("timestamp"),
-        "days_since_first_seen": det.get("daysSinceFirstSeen"),
-        "days_this_year": det.get("daysThisYear"),
-        "days_this_season": det.get("daysThisSeason"),
-        "current_season": det.get("currentSeason"),
-        "verified": det.get("verified"),
-        # Convenience for picture-glance style cards. Live SSE detections embed
-        # a ready CC-licensed image URL; REST payloads don't, so fall back to
-        # the server's own media proxy resolved against its base URL.
-        "thumbnail_url": _thumbnail_url(det, coordinator),
-        "image_attribution": (det.get("birdImage") or {}).get("authorName"),
-        "image_license": (det.get("birdImage") or {}).get("licenseName"),
-        "spectrogram_url": (
-            f"{coordinator.client.base_url}/api/v2/spectrogram/{det['id']}"
-            if det.get("id") is not None
-            else None
-        ),
-        "clip_url": (
-            f"{coordinator.client.base_url}/api/v2/media/audio?id={det['id']}"
-            if det.get("id") is not None
-            else None
-        ),
-    }
-
-
-def _thumbnail_url(det: dict[str, Any], coordinator: BirdNetCoordinator) -> str | None:
-    """Best available species image for a detection."""
-    if url := (det.get("birdImage") or {}).get("url"):
-        return str(url)
-    if sci := det.get("scientificName"):
-        return f"{coordinator.client.base_url}/api/v2/media/image/{sci.replace(' ', '%20')}"
-    return None
-
-
-class BirdNetSourceSoundLevelSensor(BirdNetSourceEntity, SensorEntity):
-    """Peak audio level on this source over the last flush window.
-
-    Fed by the ~16x/sec audio-level stream, summarised on a timer (see
-    ``audio_stream.py``). The value is the window PEAK, not an instantaneous
-    sample: bird calls are short transients that point-sampling would miss and
-    averaging would bury in the noise floor.
-    """
-
-    _attr_name = "Sound Level"
-    _attr_icon = "mdi:waveform"
-    _attr_native_unit_of_measurement = PERCENTAGE
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_suggested_display_precision = 0
-
-    def __init__(
-        self, coordinator: BirdNetCoordinator, entry_id: str, source_key: str
-    ) -> None:
-        super().__init__(coordinator, entry_id, source_key)
-        self._attr_unique_id = f"{entry_id}_{source_key}_sound_level"
+class BirdNetGoSoundLevelSensor(BirdNetGoSourceEntity, SensorEntity):
+    """Peak audio level on this source over the last window."""
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass,
-                f"{SIGNAL_AUDIO_LEVEL}_{self._entry_id}",
+                SIGNAL_AUDIO_LEVEL.format(self.entry_id),
                 self._on_levels,
             )
         )
 
     @callback
-    def _on_levels(self, changed: set[str]) -> None:
-        if self._source_key in changed:
+    def _on_levels(self, changed: frozenset[str]) -> None:
+        if self.source_key in changed:
             self.async_write_ha_state()
 
     @property
     def available(self) -> bool:
-        return self.coordinator.audio_stream_connected
+        return super().available and bool(self.coordinator.audio_stream_connected)
 
     @property
     def native_value(self) -> int | None:
-        entry = self.coordinator.audio_levels.get(self._source_key)
-        return entry.get("level") if entry else None
+        level = self.coordinator.audio_levels.get(self.source_key)
+        return level.level if level else None
