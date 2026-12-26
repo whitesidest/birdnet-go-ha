@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from unittest.mock import MagicMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -154,9 +156,16 @@ async def test_excluded_source_has_no_device(
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
 
 
+@pytest.fixture
+def start_reauth() -> Iterator[MagicMock]:
+    """Legacy, remove with B3: the v0.2.0 config flow has no reauth step."""
+    with patch("homeassistant.config_entries.ConfigEntry.async_start_reauth") as start:
+        yield start
+
+
 @pytest.mark.parametrize("mock_birdnet", ["private"], indirect=True)
 async def test_private_without_password_needs_reauth(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, start_reauth: MagicMock
 ) -> None:
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
@@ -167,11 +176,12 @@ async def test_private_without_password_needs_reauth(
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
     assert mock_config_entry.reason
     assert "password" in mock_config_entry.reason
+    start_reauth.assert_called_once()
 
 
 @pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)
 async def test_wrong_password_needs_reauth(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, start_reauth: MagicMock
 ) -> None:
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
@@ -179,6 +189,7 @@ async def test_wrong_password_needs_reauth(
     )
     assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    start_reauth.assert_called_once()
 
 
 async def test_server_down_is_not_ready(

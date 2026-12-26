@@ -13,7 +13,7 @@
           "token": "API token (optional)"
         },
         "data_description": {
-          "url": "Address of the BirdNET-Go web interface, for example http://birdnet.example:8080. A path is allowed if BirdNET-Go is served under one.",
+          "url": "Address of the BirdNET-Go web interface, including the port, and a path if BirdNET-Go is served under one.",
           "verify_ssl": "Turn off only for a server with a self-signed certificate.",
           "host": "Host name or IP address of the server.",
           "port": "Port of the web interface.",
@@ -50,7 +50,7 @@
           "password": "Password"
         },
         "data_description": {
-          "url": "Address of the BirdNET-Go web interface, for example http://birdnet.example:8080. A path is allowed if BirdNET-Go is served under one.",
+          "url": "Address of the BirdNET-Go web interface, including the port, and a path if BirdNET-Go is served under one.",
           "verify_ssl": "Turn off only for a server with a self-signed certificate.",
           "password": "The password set in BirdNET-Go under Settings, Security."
         }

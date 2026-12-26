@@ -52,7 +52,9 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
 class BirdNetConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for BirdNET-Go."""
 
-    VERSION = 1
+    # Legacy, remove with B3: 2 so that version 2 entries load; this v0.2.0
+    # flow still creates host/port data, which setup reads until B3 lands.
+    VERSION = 2
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
