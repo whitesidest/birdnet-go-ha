@@ -27,7 +27,7 @@ from custom_components.birdnet_go.api.sse import (
     decode_detection_event,
 )
 
-LEGACY = Path(__file__).parent.parent / "fixtures"
+CAPTURE = Path(__file__).parent.parent / "fixtures" / "v2" / "guest"
 
 
 async def _chunks(*parts: bytes) -> AsyncIterator[bytes]:
@@ -85,9 +85,15 @@ def _event(name: str | None, data: Any) -> ServerSentEvent:
     return ServerSentEvent(name, json.dumps(data))
 
 
+def _captured(name: str) -> Any:
+    """The data of the first captured event called ``name``."""
+    events = json.loads((CAPTURE / "sse_detections.json").read_text())
+    return next(event["data"] for event in events if event["event"] == name)
+
+
 def test_decode_detection_events() -> None:
-    detection = json.loads((LEGACY / "sse_detection.json").read_text())
-    pending = json.loads((LEGACY / "sse_pending.json").read_text())
+    detection = _captured("detection")
+    pending = _captured("pending")
 
     assert decode_detection_event(_event("connected", {})) == StreamConnected()
     assert decode_detection_event(_event("heartbeat", {})) == StreamHeartbeat()
@@ -95,7 +101,7 @@ def test_decode_detection_events() -> None:
 
     named = decode_detection_event(_event("detection", detection))
     assert isinstance(named, StreamDetection)
-    assert named.detection.id == 42119
+    assert named.detection.id == detection["id"]
     # Recognised by eventType, or by id + commonName, without an event name.
     assert decode_detection_event(_event(None, detection)) == named
     plain = {k: v for k, v in detection.items() if k != "eventType"}
@@ -103,7 +109,7 @@ def test_decode_detection_events() -> None:
 
     items = decode_detection_event(_event("pending", pending))
     assert isinstance(items, StreamPending)
-    assert items.items[0].source_id == "rtsp_e0f5dcab"
+    assert items.items[0].source_id == "rtsp_24de803e"
     assert decode_detection_event(_event("pending", [])) == StreamPending(())
 
 

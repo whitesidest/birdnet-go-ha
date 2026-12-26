@@ -33,30 +33,14 @@ known-first-party = ["custom_components", "tests"]
 [tool.mypy]
 python_version = "3.13"
 files = ["custom_components/birdnet_go"]
-# Home Assistant is fully typed, but the integration is not yet: stay lenient
-# here and hold only the HA-independent API client to strict rules.
-check_untyped_defs = true
+strict = true
 show_error_codes = true
-warn_unused_configs = true
-warn_redundant_casts = true
-warn_unused_ignores = true
 
-# The per-module equivalent of --strict (`strict = true` is global-only).
-# The pattern covers both the current api.py and a future api/ package.
+# Home Assistant components re-export their public names without __all__ (for
+# example ``websocket_api.ActiveConnection``), which strict mode would reject.
 [[tool.mypy.overrides]]
-module = ["custom_components.birdnet_go.api.*"]
-check_untyped_defs = true
-disallow_any_generics = true
-disallow_incomplete_defs = true
-disallow_subclassing_any = true
-disallow_untyped_calls = true
-disallow_untyped_decorators = true
-disallow_untyped_defs = true
-extra_checks = true
-no_implicit_reexport = true
-strict_equality = true
-warn_return_any = true
-warn_unused_ignores = true
+module = ["homeassistant.*"]
+implicit_reexport = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -69,5 +53,6 @@ source = ["custom_components/birdnet_go"]
 branch = true
 
 [tool.coverage.report]
+fail_under = 90
 show_missing = true
 skip_covered = true
