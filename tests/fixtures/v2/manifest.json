@@ -1,0 +1,595 @@
+{
+ "server_version": "20260716",
+ "captured": "2026-12-26",
+ "script": "scripts/capture.py",
+ "modes": {
+  "guest": {
+   "app_config": {
+    "method": "GET",
+    "path": "/api/v2/app/config",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 1330,
+    "truncated": false,
+    "file": "app_config.json"
+   },
+   "health": {
+    "method": "GET",
+    "path": "/api/v2/health",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 468,
+    "truncated": false,
+    "file": "health.json"
+   },
+   "ping": {
+    "method": "GET",
+    "path": "/api/v2/ping",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 16,
+    "truncated": false,
+    "file": "ping.json"
+   },
+   "auth_status": {
+    "method": "GET",
+    "path": "/api/v2/auth/status",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 54,
+    "truncated": false,
+    "file": "auth_status.json"
+   },
+   "system_info": {
+    "method": "GET",
+    "path": "/api/v2/system/info",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 387,
+    "truncated": false,
+    "file": "system_info.json"
+   },
+   "streams_sources": {
+    "method": "GET",
+    "path": "/api/v2/streams/sources",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 236,
+    "truncated": false,
+    "file": "streams_sources.json"
+   },
+   "audio_sources": {
+    "method": "GET",
+    "path": "/api/v2/system/audio/sources",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 236,
+    "truncated": false,
+    "file": "audio_sources.json"
+   },
+   "settings_realtime": {
+    "method": "GET",
+    "path": "/api/v2/settings/realtime",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 5157,
+    "truncated": false,
+    "filtered_to": [
+     "rtsp"
+    ],
+    "file": "settings_realtime.json"
+   },
+   "detections_recent": {
+    "method": "GET",
+    "path": "/api/v2/detections/recent?limit=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 2898,
+    "truncated": false,
+    "file": "detections_recent.json"
+   },
+   "detections": {
+    "method": "GET",
+    "path": "/api/v2/detections?numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 3004,
+    "truncated": false,
+    "file": "detections.json"
+   },
+   "detections_hourly": {
+    "method": "GET",
+    "path": "/api/v2/detections?queryType=hourly&date=2026-12-26&hour=8&numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 2974,
+    "truncated": false,
+    "file": "detections_hourly.json"
+   },
+   "detections_species": {
+    "method": "GET",
+    "path": "/api/v2/detections?queryType=species&species=American%20Crow&date=2026-12-26&numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 2997,
+    "truncated": false,
+    "file": "detections_species.json"
+   },
+   "detections_range": {
+    "method": "GET",
+    "path": "/api/v2/detections?start_date=2026-12-20&end_date=2026-12-26&numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 3001,
+    "truncated": false,
+    "file": "detections_range.json"
+   },
+   "detections_search": {
+    "method": "GET",
+    "path": "/api/v2/detections?queryType=search&search=crow&numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 3003,
+    "truncated": false,
+    "file": "detections_search.json"
+   },
+   "species_daily": {
+    "method": "GET",
+    "path": "/api/v2/analytics/species/daily?date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 10234,
+    "truncated": true,
+    "file": "species_daily.json"
+   },
+   "species_summary_all": {
+    "method": "GET",
+    "path": "/api/v2/analytics/species/summary",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 95553,
+    "truncated": true,
+    "file": "species_summary_all.json"
+   },
+   "species_summary_week": {
+    "method": "GET",
+    "path": "/api/v2/analytics/species/summary?start_date=2026-12-20&end_date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 26706,
+    "truncated": true,
+    "file": "species_summary_week.json"
+   },
+   "analytics_sources": {
+    "method": "GET",
+    "path": "/api/v2/analytics/sources",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 307,
+    "truncated": false,
+    "file": "analytics_sources.json"
+   },
+   "analytics_sources_week": {
+    "method": "GET",
+    "path": "/api/v2/analytics/sources?start_date=2026-12-20&end_date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 137,
+    "truncated": false,
+    "file": "analytics_sources_week.json"
+   },
+   "time_daily": {
+    "method": "GET",
+    "path": "/api/v2/analytics/time/daily?start_date=2026-12-20&end_date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 311,
+    "truncated": false,
+    "file": "time_daily.json"
+   },
+   "sun": {
+    "method": "GET",
+    "path": "/api/v2/analytics/sun?date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 100,
+    "truncated": false,
+    "file": "sun.json"
+   },
+   "sun_range": {
+    "method": "GET",
+    "path": "/api/v2/analytics/sun?start_date=2026-12-20&end_date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 100,
+    "truncated": false,
+    "file": "sun_range.json"
+   },
+   "sse_status": {
+    "method": "GET",
+    "path": "/api/v2/sse/status",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 42,
+    "truncated": false,
+    "file": "sse_status.json"
+   },
+   "media_species_image": {
+    "method": "GET",
+    "path": "/api/v2/media/image/Corvus%20brachyrhynchos",
+    "status": 200,
+    "content_type": "image/jpeg",
+    "bytes": 10426
+   },
+   "media_spectrogram": {
+    "method": "GET",
+    "path": "/api/v2/spectrogram/85001",
+    "status": 200,
+    "content_type": "image/png",
+    "bytes": 75628
+   },
+   "media_audio": {
+    "method": "GET",
+    "path": "/api/v2/media/audio?id=85001",
+    "status": 200,
+    "content_type": "audio/wav",
+    "bytes": 2976044
+   },
+   "app_config_forwarded_prefix": {
+    "method": "GET",
+    "path": "/api/v2/app/config",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 1338,
+    "truncated": false,
+    "file": "app_config_forwarded_prefix.json",
+    "request_headers": {
+     "X-Forwarded-Prefix": "/birdnet"
+    }
+   },
+   "sse_detections": {
+    "method": "GET",
+    "path": "/api/v2/detections/stream",
+    "listen_seconds": 45.0,
+    "status": 200,
+    "content_type": "text/event-stream",
+    "events": 7,
+    "event_types": [
+     "connected",
+     "detection",
+     "heartbeat",
+     "pending"
+    ],
+    "file": "sse_detections.json",
+    "note": "from an earlier 30 s run on the same day; the final run saw no detection"
+   },
+   "sse_audio_level": {
+    "method": "GET",
+    "path": "/api/v2/streams/audio-level",
+    "listen_seconds": 6,
+    "status": 200,
+    "content_type": "text/event-stream",
+    "events": 8,
+    "event_types": [
+     "message"
+    ],
+    "file": "sse_audio_level.json"
+   }
+  },
+  "auth_flow": {
+   "login_bad_password": {
+    "method": "POST",
+    "status": 401
+   },
+   "login_missing_password": {
+    "method": "POST",
+    "status": 400
+   },
+   "login_ok": {
+    "method": "POST",
+    "status": 200,
+    "remember": true
+   },
+   "callback": {
+    "method": "GET",
+    "status": 302,
+    "file": "callback.json"
+   },
+   "app_config_after_login": {
+    "method": "GET",
+    "path": "/api/v2/app/config",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 1330,
+    "truncated": false,
+    "file": "app_config_after_login.json"
+   },
+   "csrf_probe": {
+    "method": "POST",
+    "path": "/api/v2/detections/search",
+    "without_token": 403,
+    "with_token": 404
+   },
+   "logout": {
+    "method": "POST",
+    "status": 200
+   },
+   "auth_status_after_logout": {
+    "method": "GET",
+    "path": "/api/v2/auth/status",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 54,
+    "truncated": false,
+    "file": "auth_status_after_logout.json"
+   }
+  },
+  "auth": {
+   "app_config": {
+    "method": "GET",
+    "path": "/api/v2/app/config",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 1330,
+    "truncated": false,
+    "file": "app_config.json"
+   },
+   "health": {
+    "method": "GET",
+    "path": "/api/v2/health",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 473,
+    "truncated": false,
+    "file": "health.json"
+   },
+   "ping": {
+    "method": "GET",
+    "path": "/api/v2/ping",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 16,
+    "truncated": false,
+    "file": "ping.json"
+   },
+   "auth_status": {
+    "method": "GET",
+    "path": "/api/v2/auth/status",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 54,
+    "truncated": false,
+    "file": "auth_status.json"
+   },
+   "system_info": {
+    "method": "GET",
+    "path": "/api/v2/system/info",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 387,
+    "truncated": false,
+    "file": "system_info.json"
+   },
+   "streams_sources": {
+    "method": "GET",
+    "path": "/api/v2/streams/sources",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 236,
+    "truncated": false,
+    "file": "streams_sources.json"
+   },
+   "audio_sources": {
+    "method": "GET",
+    "path": "/api/v2/system/audio/sources",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 236,
+    "truncated": false,
+    "file": "audio_sources.json"
+   },
+   "settings_realtime": {
+    "method": "GET",
+    "path": "/api/v2/settings/realtime",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 5157,
+    "truncated": false,
+    "filtered_to": [
+     "rtsp"
+    ],
+    "file": "settings_realtime.json"
+   },
+   "detections_recent": {
+    "method": "GET",
+    "path": "/api/v2/detections/recent?limit=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 2898,
+    "truncated": false,
+    "file": "detections_recent.json"
+   },
+   "detections": {
+    "method": "GET",
+    "path": "/api/v2/detections?numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 3004,
+    "truncated": false,
+    "file": "detections.json"
+   },
+   "detections_hourly": {
+    "method": "GET",
+    "path": "/api/v2/detections?queryType=hourly&date=2026-12-26&hour=8&numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 2974,
+    "truncated": false,
+    "file": "detections_hourly.json"
+   },
+   "detections_species": {
+    "method": "GET",
+    "path": "/api/v2/detections?queryType=species&species=American%20Crow&date=2026-12-26&numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 2997,
+    "truncated": false,
+    "file": "detections_species.json"
+   },
+   "detections_range": {
+    "method": "GET",
+    "path": "/api/v2/detections?start_date=2026-12-20&end_date=2026-12-26&numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 3001,
+    "truncated": false,
+    "file": "detections_range.json"
+   },
+   "detections_search": {
+    "method": "GET",
+    "path": "/api/v2/detections?queryType=search&search=crow&numResults=5",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 3003,
+    "truncated": false,
+    "file": "detections_search.json"
+   },
+   "species_daily": {
+    "method": "GET",
+    "path": "/api/v2/analytics/species/daily?date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 10234,
+    "truncated": true,
+    "file": "species_daily.json"
+   },
+   "species_summary_all": {
+    "method": "GET",
+    "path": "/api/v2/analytics/species/summary",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 95553,
+    "truncated": true,
+    "file": "species_summary_all.json"
+   },
+   "species_summary_week": {
+    "method": "GET",
+    "path": "/api/v2/analytics/species/summary?start_date=2026-12-20&end_date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 26706,
+    "truncated": true,
+    "file": "species_summary_week.json"
+   },
+   "analytics_sources": {
+    "method": "GET",
+    "path": "/api/v2/analytics/sources",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 307,
+    "truncated": false,
+    "file": "analytics_sources.json"
+   },
+   "analytics_sources_week": {
+    "method": "GET",
+    "path": "/api/v2/analytics/sources?start_date=2026-12-20&end_date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 137,
+    "truncated": false,
+    "file": "analytics_sources_week.json"
+   },
+   "time_daily": {
+    "method": "GET",
+    "path": "/api/v2/analytics/time/daily?start_date=2026-12-20&end_date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 311,
+    "truncated": false,
+    "file": "time_daily.json"
+   },
+   "sun": {
+    "method": "GET",
+    "path": "/api/v2/analytics/sun?date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 100,
+    "truncated": false,
+    "file": "sun.json"
+   },
+   "sun_range": {
+    "method": "GET",
+    "path": "/api/v2/analytics/sun?start_date=2026-12-20&end_date=2026-12-26",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 100,
+    "truncated": false,
+    "file": "sun_range.json"
+   },
+   "sse_status": {
+    "method": "GET",
+    "path": "/api/v2/sse/status",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 42,
+    "truncated": false,
+    "file": "sse_status.json"
+   },
+   "media_species_image": {
+    "method": "GET",
+    "path": "/api/v2/media/image/Corvus%20brachyrhynchos",
+    "status": 200,
+    "content_type": "image/jpeg",
+    "bytes": 10426
+   },
+   "media_spectrogram": {
+    "method": "GET",
+    "path": "/api/v2/spectrogram/85001",
+    "status": 200,
+    "content_type": "image/png",
+    "bytes": 75628
+   },
+   "media_audio": {
+    "method": "GET",
+    "path": "/api/v2/media/audio?id=85001",
+    "status": 200,
+    "content_type": "audio/wav",
+    "bytes": 2976044
+   },
+   "app_config_forwarded_prefix": {
+    "method": "GET",
+    "path": "/api/v2/app/config",
+    "status": 200,
+    "content_type": "application/json",
+    "bytes": 1338,
+    "truncated": false,
+    "file": "app_config_forwarded_prefix.json"
+   },
+   "sse_detections": {
+    "method": "GET",
+    "path": "/api/v2/detections/stream",
+    "listen_seconds": 45.0,
+    "status": 200,
+    "content_type": "text/event-stream",
+    "events": 3,
+    "event_types": [
+     "connected",
+     "heartbeat"
+    ],
+    "file": "sse_detections.json"
+   },
+   "sse_audio_level": {
+    "method": "GET",
+    "path": "/api/v2/streams/audio-level",
+    "listen_seconds": 6,
+    "status": 200,
+    "content_type": "text/event-stream",
+    "events": 8,
+    "event_types": [
+     "message"
+    ],
+    "file": "sse_audio_level.json"
+   }
+  }
+ }
+}

@@ -1,0 +1,90 @@
+[
+ {
+  "scientific_name": "Corvus brachyrhynchos",
+  "common_name": "American Crow",
+  "species_code": "amecro",
+  "count": 20478,
+  "first_heard": "2026-07-16T17:13:57-07:00",
+  "last_heard": "2026-12-26T09:42:58-08:00",
+  "avg_confidence": 0.7555405801347788,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Corvus%20brachyrhynchos"
+ },
+ {
+  "scientific_name": "Haemorhous mexicanus",
+  "common_name": "House Finch",
+  "species_code": "houfin",
+  "count": 10123,
+  "first_heard": "2026-07-16T15:22:27-07:00",
+  "last_heard": "2026-12-26T09:35:00-08:00",
+  "avg_confidence": 0.6626632421219006,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Haemorhous%20mexicanus"
+ },
+ {
+  "scientific_name": "Sayornis nigricans",
+  "common_name": "Black Phoebe",
+  "species_code": "blkpho",
+  "count": 7856,
+  "first_heard": "2026-07-16T14:48:38-07:00",
+  "last_heard": "2026-12-26T08:26:32-08:00",
+  "avg_confidence": 0.746895366598778,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Sayornis%20nigricans"
+ },
+ {
+  "scientific_name": "Columba livia",
+  "common_name": "Rock Pigeon",
+  "species_code": "rocpig",
+  "count": 5069,
+  "first_heard": "2026-07-16T15:28:03-07:00",
+  "last_heard": "2026-08-03T08:23:04-07:00",
+  "avg_confidence": 0.42049319392385087,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Columba%20livia"
+ },
+ {
+  "scientific_name": "Catherpes mexicanus",
+  "common_name": "Canyon Wren",
+  "species_code": "canwre",
+  "count": 4958,
+  "first_heard": "2026-07-16T16:34:52-07:00",
+  "last_heard": "2026-12-26T09:31:28-08:00",
+  "avg_confidence": 0.608229124647035,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Catherpes%20mexicanus"
+ },
+ {
+  "scientific_name": "Chordeiles minor",
+  "common_name": "Common Nighthawk",
+  "species_code": "comnig",
+  "count": 4513,
+  "first_heard": "2026-07-22T09:24:26-07:00",
+  "last_heard": "2026-10-14T10:04:05-07:00",
+  "avg_confidence": 0.5664657655661423,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Chordeiles%20minor"
+ },
+ {
+  "scientific_name": "Corvus corax",
+  "common_name": "Common Raven",
+  "species_code": "comrav",
+  "count": 4004,
+  "first_heard": "2026-07-16T19:01:46-07:00",
+  "last_heard": "2026-12-25T20:54:10-08:00",
+  "avg_confidence": 0.6002747252747253,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Corvus%20corax"
+ },
+ {
+  "scientific_name": "Melozone aberti",
+  "common_name": "Abert's Towhee",
+  "species_code": "abetow",
+  "count": 2783,
+  "first_heard": "2026-07-16T17:05:49-07:00",
+  "last_heard": "2026-12-26T09:42:42-08:00",
+  "avg_confidence": 0.6066115702479339,
+  "max_confidence": 1,
+  "thumbnail_url": "/api/v2/media/image/Melozone%20aberti"
+ }
+]

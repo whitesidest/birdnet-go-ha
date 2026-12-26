@@ -1,0 +1,24 @@
+[
+ {
+  "event": "connected",
+  "data": {
+   "clientId": "egENZH5D",
+   "message": "Connected to detection stream",
+   "type": "detections"
+  }
+ },
+ {
+  "event": "heartbeat",
+  "data": {
+   "clients": 2,
+   "timestamp": 1798307100
+  }
+ },
+ {
+  "event": "heartbeat",
+  "data": {
+   "clients": 2,
+   "timestamp": 1798307115
+  }
+ }
+]

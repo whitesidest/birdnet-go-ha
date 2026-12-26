@@ -1,0 +1,15 @@
+{
+ "hostname": "REDACTED",
+ "platform_version": "26.04",
+ "kernel_version": "7.0.2-6-pve",
+ "uptime_seconds": 890981,
+ "boot_time": "2026-12-16T02:15:19-08:00",
+ "app_start_time": "2026-12-16T02:15:22.534936447-08:00",
+ "app_uptime_seconds": 890913,
+ "num_cpu": 20,
+ "time_zone": "PST (UTC-08:00)",
+ "os_display": "Ubuntu Linux",
+ "architecture": "x86_64",
+ "cpu_model": "Intel(R) Core(TM) Ultra 7 265",
+ "environment": "LXC"
+}

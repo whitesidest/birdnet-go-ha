@@ -1,0 +1,7 @@
+{
+ "success": true,
+ "message": "Login successful - complete OAuth flow",
+ "username": "birdnet-client",
+ "timestamp": "2026-12-26T09:44:43.561569421-08:00",
+ "redirectUrl": "/api/v2/auth/callback?code=REDACTED&redirect=%2Fui%2F"
+}

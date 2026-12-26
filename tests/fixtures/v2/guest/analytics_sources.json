@@ -1,0 +1,39 @@
+{
+ "sources": [
+  {
+   "id": "1",
+   "name": "Deck",
+   "count": 22546
+  },
+  {
+   "id": "7",
+   "name": "Front Yard",
+   "count": 16869
+  },
+  {
+   "id": "5",
+   "name": "Deck",
+   "count": 15010
+  },
+  {
+   "id": "6",
+   "name": "Guest Gate",
+   "count": 14891
+  },
+  {
+   "id": "4",
+   "name": "Guest Gate",
+   "count": 12594
+  },
+  {
+   "id": "3",
+   "name": "Front Yard",
+   "count": 3061
+  },
+  {
+   "id": "2",
+   "name": "Alley",
+   "count": 1
+  }
+ ]
+}

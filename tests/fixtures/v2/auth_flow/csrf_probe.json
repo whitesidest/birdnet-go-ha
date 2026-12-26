@@ -1,0 +1,10 @@
+{
+ "without_token": {
+  "status": 403,
+  "body": "{\"message\":\"Invalid CSRF token\"}\n"
+ },
+ "with_token": {
+  "status": 404,
+  "body": "{\"message\":\"Not Found\"}\n"
+ }
+}
