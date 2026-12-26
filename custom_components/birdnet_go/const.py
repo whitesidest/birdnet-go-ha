@@ -80,4 +80,3 @@ EVENT_TYPES = [
 ]
 # Recent rows searched for a pushed detection's year and season flags.
 TRACKING_LOOKUP_LIMIT = 20
-
