@@ -7,11 +7,7 @@
 # (tracked in issue 25) expected to close the gap. Re-assess before v1.0.
 rules:
   # Bronze
-  action-setup:
-    status: todo
-    comment: >-
-      async_setup already calls services.async_setup, but the actions themselves
-      arrive with issue 10.
+  action-setup: done
   appropriate-polling: done
   brands:
     status: done
@@ -27,7 +23,7 @@ rules:
     comment: No requirements; the API client is part of the integration.
   docs-actions:
     status: todo
-    comment: Issue 21, after issue 10.
+    comment: The actions are not documented yet (issue 21).
   docs-conditions:
     status: exempt
     comment: The integration provides no conditions of its own.
@@ -48,9 +44,7 @@ rules:
   unique-config-entry: done
 
   # Silver
-  action-exceptions:
-    status: todo
-    comment: Issue 10.
+  action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters:
     status: todo
@@ -108,9 +102,7 @@ rules:
   entity-translations:
     status: todo
     comment: The uptime sensor still has a hardcoded name (issue 8).
-  exception-translations:
-    status: todo
-    comment: The strings exist; the code that raises them is issue 10.
+  exception-translations: done
   icon-translations:
     status: todo
     comment: There is no icons.json yet (issue 8).
