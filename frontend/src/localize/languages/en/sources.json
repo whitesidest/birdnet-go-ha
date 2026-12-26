@@ -1,0 +1,29 @@
+{
+  "card": {
+    "sources": {
+      "heard": "Heard {time}",
+      "quiet": "Quiet for {duration}",
+      "no_detections": "No detections yet",
+      "not_reported": "Not reported by BirdNET-Go",
+      "hearing": "Hearing now: {names}",
+      "today_one": "1 detection today",
+      "today_other": "{count} detections today",
+      "level_label": "Sound level, {name}",
+      "open_species": "About {name}, {confidence} confidence",
+      "empty_heading": "No audio sources found",
+      "empty_message": "Sources appear here once BirdNET-Go reports them.",
+      "none_selected_heading": "None of the chosen sources are reported",
+      "none_selected_message": "Edit the card and choose which sources to show.",
+      "guest_heading": "Sources are hidden with guest access.",
+      "guest_message": "Add the BirdNET-Go password to see each microphone.",
+      "editor": {
+        "sources": "Sources",
+        "sources_helper": "Shown in the order you choose them. Leave empty for all sources, by name.",
+        "sources_guest": "Sources are hidden with guest access. Add the BirdNET-Go password to see each microphone.",
+        "compact": "One line per source",
+        "show_levels": "Show live sound levels",
+        "show_pending": "Show what is being heard now"
+      }
+    }
+  }
+}
