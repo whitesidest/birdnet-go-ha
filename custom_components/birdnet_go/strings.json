@@ -3,22 +3,74 @@
     "step": {
       "user": {
         "title": "Connect to BirdNET-Go",
-        "description": "Enter the address of your BirdNET-Go server. A token is only needed if the server is not reachable from Home Assistant's subnet without one.",
+        "description": "Enter the address of your BirdNET-Go server.",
         "data": {
+          "url": "URL",
+          "verify_ssl": "Verify SSL certificate",
           "host": "Host",
           "port": "Port",
           "ssl": "Use HTTPS",
-          "verify_ssl": "Verify SSL certificate",
           "token": "API token (optional)"
+        },
+        "data_description": {
+          "url": "Address of the BirdNET-Go web interface, including the port, and a path if BirdNET-Go is served under one.",
+          "verify_ssl": "Turn off only for a server with a self-signed certificate.",
+          "host": "Host name or IP address of the server.",
+          "port": "Port of the web interface.",
+          "ssl": "Connect over HTTPS.",
+          "token": "Not used any more."
+        }
+      },
+      "credentials": {
+        "title": "Sign in to BirdNET-Go",
+        "description": "This BirdNET-Go server has security switched on. Enter its password. If the server allows it, you can leave the password empty for limited guest access without per-source devices.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The password set in BirdNET-Go under Settings, Security."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to BirdNET-Go again",
+        "description": "BirdNET-Go rejected the stored password. Enter the current one.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The password set in BirdNET-Go under Settings, Security."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure BirdNET-Go",
+        "description": "Change the address or password of this BirdNET-Go server. Leave the password empty to remove it.",
+        "data": {
+          "url": "URL",
+          "verify_ssl": "Verify SSL certificate",
+          "password": "Password"
+        },
+        "data_description": {
+          "url": "Address of the BirdNET-Go web interface, including the port, and a path if BirdNET-Go is served under one.",
+          "verify_ssl": "Turn off only for a server with a self-signed certificate.",
+          "password": "The password set in BirdNET-Go under Settings, Security."
         }
       }
     },
     "error": {
+      "invalid_url": "That is not a valid http or https address.",
       "cannot_connect": "Could not reach BirdNET-Go at that address.",
-      "invalid_auth": "The server rejected the token."
+      "timeout": "BirdNET-Go did not answer in time.",
+      "ssl_error": "The server's SSL certificate could not be verified.",
+      "not_birdnet_go": "The server at that address does not look like BirdNET-Go.",
+      "invalid_auth": "BirdNET-Go rejected the password.",
+      "rate_limited": "Too many sign-in attempts. Wait a minute and try again.",
+      "unknown": "Unexpected error."
     },
     "abort": {
-      "already_configured": "This BirdNET-Go server is already configured."
+      "already_configured": "This BirdNET-Go server is already configured.",
+      "oauth_only": "This BirdNET-Go server only offers sign-in with an external provider, which the integration does not support. Enable password sign-in in BirdNET-Go.",
+      "reauth_successful": "Signed in again successfully.",
+      "reconfigure_successful": "The server settings were updated."
     }
   },
   "options": {
@@ -26,11 +78,227 @@
       "init": {
         "title": "BirdNET-Go options",
         "data": {
-          "min_confidence": "Minimum confidence (0.0 - 1.0)",
-          "audio_level_interval": "Audio level update interval (seconds, 0 = off)"
+          "excluded_sources": "Sources to monitor",
+          "min_confidence": "Minimum confidence",
+          "audio_level_interval": "Sound level update interval",
+          "register_cards": "Load the dashboard cards"
         },
-        "description": "Detections below the confidence floor are ignored for both entity state and events.\\n\\nThe audio level stream updates ~16x/second; the interval controls how often that is summarised into sensor state. Lower values mean more recorder writes. Set 0 to disable the sound level and clipping entities entirely."
+        "data_description": {
+          "excluded_sources": "Sources that get a device and entities. Unselected sources still count in the totals.",
+          "min_confidence": "Detections below this confidence are ignored for entities, events and the recent list.",
+          "audio_level_interval": "Seconds between sound level and clipping updates. 0 turns both off.",
+          "register_cards": "Add the BirdNET-Go cards to the dashboard card picker."
+        }
       }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "species_today": {
+        "name": "Species today"
+      },
+      "species_week": {
+        "name": "Species this week"
+      },
+      "species_total": {
+        "name": "Species all time"
+      },
+      "detections_today": {
+        "name": "Detections today"
+      },
+      "new_species_today": {
+        "name": "New species today"
+      },
+      "last_detection": {
+        "name": "Last detection"
+      },
+      "top_species_today": {
+        "name": "Top species today"
+      },
+      "last_new_species": {
+        "name": "Last new species"
+      },
+      "cpu_usage": {
+        "name": "CPU usage"
+      },
+      "memory_usage": {
+        "name": "Memory usage"
+      },
+      "disk_free": {
+        "name": "Disk free"
+      },
+      "disk_used": {
+        "name": "Disk used"
+      },
+      "started": {
+        "name": "Started"
+      },
+      "version": {
+        "name": "Version"
+      },
+      "database_status": {
+        "name": "Database status"
+      },
+      "last_species": {
+        "name": "Last species"
+      },
+      "last_confidence": {
+        "name": "Last confidence"
+      },
+      "last_heard": {
+        "name": "Last heard"
+      },
+      "sound_level": {
+        "name": "Sound level"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "stream_connected": {
+        "name": "Detection stream"
+      },
+      "recently_active": {
+        "name": "Recently active"
+      },
+      "audio_clipping": {
+        "name": "Audio clipping"
+      }
+    },
+    "event": {
+      "detection": {
+        "name": "Detection",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "detection": "Detection",
+              "new_species": "New species"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "last_detection_image": {
+        "name": "Last detection"
+      },
+      "last_spectrogram": {
+        "name": "Last spectrogram"
+      }
+    }
+  },
+  "issues": {
+    "guest_mode": {
+      "title": "{title} has limited guest access",
+      "description": "{title} reaches BirdNET-Go without a password, so it shows only server-wide data and no per-source devices. To get full access, open the integration, choose Reconfigure and enter the BirdNET-Go password. If you chose guest access on purpose, you can ignore this issue."
+    },
+    "unsupported_version": {
+      "title": "{title} runs an unsupported BirdNET-Go version",
+      "description": "BirdNET-Go {version} is older than {min_version}, the oldest version this integration supports. Some data may be missing. Update BirdNET-Go."
+    },
+    "auth_unsupported": {
+      "title": "{title} cannot sign in",
+      "description": "BirdNET-Go only offers sign-in with an external provider, which the integration does not support. Enable password sign-in in BirdNET-Go's security settings, then reload the integration."
+    }
+  },
+  "services": {
+    "get_detections": {
+      "name": "Get detections",
+      "description": "Returns detections, newest first.",
+      "fields": {
+        "config_entry_id": {
+          "name": "BirdNET-Go server",
+          "description": "The server to ask. Optional when only one is configured."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "How many detections to return."
+        },
+        "offset": {
+          "name": "Offset",
+          "description": "How many detections to skip."
+        },
+        "species": {
+          "name": "Species",
+          "description": "Scientific or common name."
+        },
+        "source": {
+          "name": "Source",
+          "description": "Source key or display name."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "First day to include."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "Last day to include."
+        },
+        "min_confidence": {
+          "name": "Minimum confidence",
+          "description": "Lowest confidence to include, 0 to 1."
+        }
+      }
+    },
+    "get_daily_summary": {
+      "name": "Get daily summary",
+      "description": "Returns the species heard on one day, with hourly counts.",
+      "fields": {
+        "config_entry_id": {
+          "name": "BirdNET-Go server",
+          "description": "The server to ask. Optional when only one is configured."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day; today on the server when empty."
+        }
+      }
+    },
+    "get_species_summary": {
+      "name": "Get species summary",
+      "description": "Returns every species heard in a period, most detected first.",
+      "fields": {
+        "config_entry_id": {
+          "name": "BirdNET-Go server",
+          "description": "The server to ask. Optional when only one is configured."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "First day; all time when both dates are empty."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "Last day."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "How many species to return."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "entry_required": {
+      "message": "Several BirdNET-Go servers are configured. Choose one with config_entry_id."
+    },
+    "entry_not_found": {
+      "message": "No BirdNET-Go server with that config entry exists."
+    },
+    "entry_not_loaded": {
+      "message": "That BirdNET-Go server is not loaded."
+    },
+    "unknown_source": {
+      "message": "No source called {source} is known."
+    },
+    "source_not_supported": {
+      "message": "Filtering by source is not available in guest mode."
+    },
+    "invalid_date_range": {
+      "message": "The start date must not be after the end date, and both or neither must be given."
+    },
+    "server_unavailable": {
+      "message": "BirdNET-Go could not be reached: {error}"
     }
   }
 }

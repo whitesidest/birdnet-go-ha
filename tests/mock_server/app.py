@@ -271,6 +271,12 @@ async def sources(request: web.Request) -> web.Response:
     return web.json_response(_state(request).source_list(request["authed"]))
 
 
+async def audio_sources(request: web.Request) -> web.Response:
+    return web.json_response(
+        _state(request).source_list(request["authed"], sound_cards=True)
+    )
+
+
 # --- detections --------------------------------------------------------------
 
 
@@ -635,7 +641,7 @@ def create_app(config: MockConfig | None = None) -> web.Application:
         (AUTH, "/auth/status", status),
         (AUTH, "/system/info", system_info),
         (AUTH, "/settings/realtime", _static("settings_realtime")),
-        (AUTH, "/system/audio/sources", sources),
+        (AUTH, "/system/audio/sources", audio_sources),
         (READ, "/health", health),
         (READ, "/ping", _static("ping")),
         (READ, "/streams/sources", sources),

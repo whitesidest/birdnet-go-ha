@@ -32,6 +32,16 @@ NEW_SPECIES = (
     ("Cooper's Hawk", "Accipiter cooperii", "coohaw"),
 )
 
+# The sound card added by MockConfig.sound_card. Upstream's id format for sound
+# cards is not observed live; the integration treats ids as opaque anyway.
+SOUND_CARD = {
+    "id": "audio_card_5f1c9a2e",
+    "name": "Garden Mic",
+    "type": "audio_card",
+    "url": "hw:1,0",
+    "analytics_id": "8",
+}
+
 DAYS_KNOWN = 163  # daysSinceFirstSeen in the captured data
 STREAM_CLOSED = None  # queue sentinel that ends an SSE response
 
@@ -48,6 +58,9 @@ class MockConfig:
     audio_interval: float = 0.0
     heartbeat_interval: float = 15.0
     new_species_every: int = 10  # every Nth synthetic detection; 0 = never
+    # Add a sound card: listed by system/audio/sources (auth) and in audio-level
+    # frames, never by streams/sources, as upstream does.
+    sound_card: bool = False
     seed: int = 1
 
     def __post_init__(self) -> None:
@@ -137,6 +150,16 @@ class MockState:
             )
             for s in load_fixture("streams_sources")["sources"]
         ]
+        if self.config.sound_card:
+            self.sources.append(
+                Source(
+                    registry_id=SOUND_CARD["id"],
+                    name=SOUND_CARD["name"],
+                    url=SOUND_CARD["url"],
+                    type=SOUND_CARD["type"],
+                    analytics_id=SOUND_CARD["analytics_id"],
+                )
+            )
 
         rows: dict[int, dict[str, Any]] = {}
         for name in ("detections_recent", "detections"):
@@ -179,6 +202,15 @@ class MockState:
                 row[key] = (captured + self.shift).astimezone().strftime("%H:%M:%S")
         self.analytics_sources = analytics
         self.analytics_sources_week = load_fixture("analytics_sources_week")["sources"]
+        if self.config.sound_card:
+            for rows in (self.analytics_sources, self.analytics_sources_week):
+                rows.append(
+                    {
+                        "id": SOUND_CARD["analytics_id"],
+                        "name": SOUND_CARD["name"],
+                        "count": 0,
+                    }
+                )
 
         self.species = {
             r["common_name"]: (r["scientific_name"], r["species_code"])
@@ -448,8 +480,18 @@ class MockState:
             "hitCount": 2,
         }
 
-    def source_list(self, authed: bool) -> dict[str, Any]:
+    def source_list(self, authed: bool, sound_cards: bool = False) -> dict[str, Any]:
+        """``streams/sources``, or with ``sound_cards`` ``system/audio/sources``."""
         payload = deepcopy(load_fixture("streams_sources"))
+        if sound_cards and self.config.sound_card:
+            payload["sources"].append(
+                {
+                    "id": SOUND_CARD["id"],
+                    "name": SOUND_CARD["name"],
+                    "type": SOUND_CARD["type"],
+                    "state": "running",
+                }
+            )
         if not authed:
             for item in payload["sources"]:
                 item["name"] = anonymous_name(item["id"], item["type"])

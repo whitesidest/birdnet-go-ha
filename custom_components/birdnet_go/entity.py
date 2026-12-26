@@ -1,74 +1,93 @@
-"""Base entities for the BirdNET-Go integration."""
+"""Base entities: one hub device per entry, one device per source (§9.1)."""
 
 from __future__ import annotations
 
-from typing import Any
-
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import EntityDescription
+from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .api import Detection
 from .const import DOMAIN, MANUFACTURER
-from .coordinator import BirdNetCoordinator
+from .coordinator import BirdNetGoCoordinator
+from .sources import Source, source_device_identifier, source_model
 
 
-class BirdNetHubEntity(CoordinatorEntity[BirdNetCoordinator]):
-    """Entity bound to the BirdNET-Go server itself."""
-
-    _attr_has_entity_name = True
-
-    def __init__(self, coordinator: BirdNetCoordinator, entry_id: str) -> None:
-        super().__init__(coordinator)
-        self._entry_id = entry_id
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        info = self.coordinator.server_info or {}
-        health = (self.coordinator.data or {}).get("health") or {}
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._entry_id)},
-            manufacturer=MANUFACTURER,
-            name="BirdNET-Go",
-            model=info.get("os_display") or "BirdNET-Go",
-            sw_version=str(health.get("version") or ""),
-            configuration_url=self.coordinator.client.base_url,
-        )
-
-
-class BirdNetSourceEntity(CoordinatorEntity[BirdNetCoordinator]):
-    """Entity bound to a single audio source (one microphone / RTSP stream).
-
-    Each source is its own device. This is the structural fix for the MQTT
-    setup it replaces, where all sources shared one topic and every detection
-    blanked the sources it did not match.
-    """
+class BirdNetGoEntity(CoordinatorEntity[BirdNetGoCoordinator]):
+    """Shared base: named from translations, never hardcoded (§9)."""
 
     _attr_has_entity_name = True
 
     def __init__(
-        self, coordinator: BirdNetCoordinator, entry_id: str, source_key: str
+        self, coordinator: BirdNetGoCoordinator, description: EntityDescription
     ) -> None:
         super().__init__(coordinator)
-        self._entry_id = entry_id
-        self._source_key = source_key
+        self.entity_description = description
+        if description.translation_key is None and description.name is UNDEFINED:
+            self._attr_translation_key = description.key
 
     @property
-    def _source(self) -> dict[str, Any]:
-        return self.coordinator.sources.get(self._source_key, {})
+    def entry_id(self) -> str:
+        return self.coordinator.config_entry.entry_id
 
-    @property
-    def source_name(self) -> str:
-        return self._source.get("name") or self._source_key.replace("_", " ").title()
 
-    @property
-    def detection(self) -> dict[str, Any] | None:
-        return self.coordinator.last_detection.get(self._source_key)
+class BirdNetGoHubEntity(BirdNetGoEntity):
+    """An entity of the BirdNET-Go server itself."""
+
+    def __init__(
+        self, coordinator: BirdNetGoCoordinator, description: EntityDescription
+    ) -> None:
+        super().__init__(coordinator, description)
+        self._attr_unique_id = f"{self.entry_id}_{description.key}"
 
     @property
     def device_info(self) -> DeviceInfo:
+        entry = self.coordinator.config_entry
+        data = self.coordinator.data
         return DeviceInfo(
-            identifiers={(DOMAIN, f"{self._entry_id}_{self._source_key}")},
+            identifiers={(DOMAIN, self.entry_id)},
             manufacturer=MANUFACTURER,
-            name=self.source_name,
-            model="Audio Source",
-            via_device=(DOMAIN, self._entry_id),
+            model=MANUFACTURER,
+            name=entry.title,
+            sw_version=data.health.version if data else None,
+            configuration_url=self.coordinator.client.base_url,
+        )
+
+
+class BirdNetGoSourceEntity(BirdNetGoEntity):
+    """An entity of one audio source."""
+
+    def __init__(
+        self,
+        coordinator: BirdNetGoCoordinator,
+        source_key: str,
+        description: EntityDescription,
+    ) -> None:
+        super().__init__(coordinator, description)
+        self.source_key = source_key
+        self._attr_unique_id = f"{self.entry_id}_{source_key}_{description.key}"
+
+    @property
+    def source(self) -> Source | None:
+        return self.coordinator.registry.get(self.source_key)
+
+    @property
+    def detection(self) -> Detection | None:
+        return self.coordinator.last_by_source.get(self.source_key)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.registry.is_monitored(
+            self.source_key
+        )
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        source = self.source
+        return DeviceInfo(
+            identifiers={source_device_identifier(self.entry_id, self.source_key)},
+            manufacturer=MANUFACTURER,
+            model=source_model(source.type if source else "unknown"),
+            name=source.name if source else self.source_key,
+            via_device=(DOMAIN, self.entry_id),
         )

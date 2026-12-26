@@ -242,6 +242,33 @@ async def test_synthetic_streams(mock_birdnet, http):
     assert data["type"] == "audio-level"
 
 
+@pytest.mark.parametrize(
+    "mock_birdnet", [{"mode": "password", "sound_card": True}], indirect=True
+)
+async def test_sound_card(mock_birdnet, http):
+    """Sound cards: system/audio/sources and level frames, not streams/sources."""
+    public = await get_json(http, mock_birdnet, "streams/sources")
+    assert "audio_card" not in {s["type"] for s in public["sources"]}
+    async with http.get(api(mock_birdnet, "streams/audio-level")) as stream:
+        mock_birdnet.emit_levels({"Garden Mic": 30})
+        _, frame = await read_event(stream)
+    card = frame["levels"]["audio_card_5f1c9a2e"]
+    assert card["name"] == "Audio Source"  # anonymous label for guests
+    assert card["level"] == 30
+
+    await sign_in(http, mock_birdnet)
+    listing = await get_json(http, mock_birdnet, "system/audio/sources")
+    (row,) = [s for s in listing["sources"] if s["type"] == "audio_card"]
+    assert row == {
+        "id": "audio_card_5f1c9a2e",
+        "name": "Garden Mic",
+        "type": "audio_card",
+        "state": "running",
+    }
+    counts = await get_json(http, mock_birdnet, "analytics/sources")
+    assert "Garden Mic" in {s["name"] for s in counts["sources"]}
+
+
 async def test_mode_switch_and_disconnect_end_streams(mock_birdnet, http):
     for trigger in ("mode", "disconnect"):
         async with http.get(api(mock_birdnet, "detections/stream")) as stream:
