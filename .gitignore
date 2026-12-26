@@ -15,3 +15,8 @@ htmlcov/
 
 # Built card bundle (frontend/, npm run build); release zips contain it
 custom_components/birdnet_go/www/
+
+# Frontend test output
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
