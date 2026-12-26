@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 from syrupy.assertion import SnapshotAssertion
 
@@ -44,6 +45,16 @@ def _mask_volatile(*, data: Any, path: tuple[tuple[Any, type], ...]) -> Any:
 
 
 TITLE = "Hidden Station"
+
+
+@pytest.fixture
+def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
+    """Read ``tests/snapshots/``, whichever plugin's fixture pytest picked up.
+
+    syrupy and the Home Assistant harness both define ``snapshot``; which one
+    wins depends on the order the plugins happen to load in.
+    """
+    return snapshot.use_extension(HomeAssistantSnapshotExtension)
 
 
 async def _download(
