@@ -1,0 +1,20 @@
+{
+  "card": {
+    "detection": {
+      "empty_heading": "No detections yet",
+      "empty_message": "BirdNET-Go is listening. The first bird it hears appears here.",
+      "back_to_latest": "Back to latest",
+      "recent_label": "Earlier detections",
+      "open_species": "About {name}",
+      "recording_label": "Recording of {name}",
+      "editor": {
+        "source": "Source",
+        "source_helper": "Show only this source's detections. Leave empty for all sources.",
+        "source_guest": "Sources are hidden with guest access, so this card shows detections from every source.",
+        "show_spectrogram": "Show the spectrogram",
+        "show_audio": "Show the playback control",
+        "recent_count": "Earlier detections under the latest one"
+      }
+    }
+  }
+}
