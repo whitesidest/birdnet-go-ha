@@ -16,28 +16,30 @@ Which document wins:
 Later issues cite sections as `architecture.md §N`. Section numbers are
 stable; add new material as subsections.
 
-Contents: [1 Principles](#1-principles) ·
-[2 Modules](#2-module-layout) ·
-[3 Access and authentication](#3-access-modes-and-authentication) ·
-[4 Data model](#4-data-model) ·
-[5 API client](#5-api-client) ·
-[6 Source identity](#6-source-identity) ·
-[7 Runtime and coordinator](#7-runtime-and-coordinator) ·
-[8 Config entry and flows](#8-config-entry-flows-and-options) ·
-[9 Entities and events](#9-entities-and-events) ·
-[10 WebSocket API](#10-websocket-api) ·
-[11 Media proxy](#11-media-proxy) ·
-[12 Services](#12-services) ·
-[13 Repairs](#13-repairs) ·
-[14 Diagnostics](#14-diagnostics) ·
-[15 Frontend](#15-frontend-architecture) ·
-[16 Card configuration](#16-card-configuration-and-dashboard-strategy) ·
-[17 Design system](#17-design-system) ·
-[18 Visual specification](#18-visual-specification-per-card) ·
-[19 File ownership](#19-file-ownership-per-issue) ·
-[20 Decisions and open items](#20-decisions-on-open-questions-and-what-stays-open) ·
-[Appendix A Constants](#appendix-a-constants) ·
-[Appendix B Translation keys](#appendix-b-translation-keys)
+Contents:
+
+- [1 Principles](#1-principles)
+- [2 Modules](#2-module-layout)
+- [3 Access and authentication](#3-access-modes-and-authentication)
+- [4 Data model](#4-data-model)
+- [5 API client](#5-api-client)
+- [6 Source identity](#6-source-identity)
+- [7 Runtime and coordinator](#7-runtime-and-coordinator)
+- [8 Config entry and flows](#8-config-entry-flows-and-options)
+- [9 Entities and events](#9-entities-and-events)
+- [10 WebSocket API](#10-websocket-api)
+- [11 Media proxy](#11-media-proxy)
+- [12 Services](#12-services)
+- [13 Repairs](#13-repairs)
+- [14 Diagnostics](#14-diagnostics)
+- [15 Frontend](#15-frontend-architecture)
+- [16 Card configuration](#16-card-configuration-and-dashboard-strategy)
+- [17 Design system](#17-design-system)
+- [18 Visual specification](#18-visual-specification-per-card)
+- [19 File ownership](#19-file-ownership-per-issue)
+- [20 Decisions and open items](#20-decisions-on-open-questions-and-what-stays-open)
+- [Appendix A Constants](#appendix-a-constants)
+- [Appendix B Translation keys](#appendix-b-translation-keys)
 
 ## 1. Principles
 
@@ -823,9 +825,15 @@ store; their entities are unavailable until access returns.
 }
 ```
 
-URLs and analytics ids are not stored. An entry upgraded from v0.2.0 starts
-with an empty store; keys are then assigned by slug, which reproduces the
-v0.2.0 keys exactly.
+URLs and analytics ids are not stored.
+
+An entry upgraded from v0.2.0 has no store. On the first load the registry
+seeds itself from the device registry: every source device of the entry
+(identifier `<entry_id>_<key>`) becomes a `Source` with that key, the
+device's name, type `unknown`, no registry ids and `last_seen` set to today.
+Discovery then attaches registry ids by name ([§6.2](#62-resolution)). Keys
+are therefore exactly the v0.2.0 keys, and a v0.2.0 device whose source no
+longer exists is cleaned up by the stale rule below instead of lingering.
 
 ### 6.5 Stale sources
 
@@ -2032,7 +2040,7 @@ frontend/
 └── src/
     ├── index.ts                    registers every element; imports all cards
     ├── types/
-    │   ├── contract.ts             the contract (this issue)
+    │   ├── contract.ts             the contract (§10, §11, §16)
     │   └── ha.ts                   the parts of HomeAssistant the cards use
     ├── data/
     │   ├── store.ts                subscription store (§15.2)
@@ -2116,13 +2124,17 @@ function callCommand<T extends WsCommandType>(
 - `signedUrl(hass, path): Promise<string>` collects the paths requested in
   the same animation frame and signs them with one `birdnet_go/media/sign`.
 - Results are cached per path until 5 minutes before `expires_at`.
-- If an element fails to load a signed URL (Home Assistant restarted, the
-  URL expired), the helper drops that cache entry, signs again and retries
-  once.
-- A `503` on a spectrogram or clip means BirdNET-Go is still writing it.
-  The helper retries after `Retry-After` (at least 2 s), up to 5 times, and
-  the component shows the "still saving" state meanwhile
-  ([§18.1](#181-detection-card)).
+- An `<img>` or `<audio>` error event carries no status code. When an
+  element fails to load a signed URL, the helper requests the same URL once
+  with `fetch` and `Range: bytes=0-0` to read the status:
+  - `401`: the signature is no longer valid (Home Assistant restarted, the
+    URL expired). Drop the cache entry, sign again, retry once.
+  - `503`: BirdNET-Go is still writing the clip or spectrogram. Retry after
+    `Retry-After` (at least 2 s), up to 5 times; the component shows the
+    "still saving" state meanwhile ([§18.1](#181-detection-card)).
+  - `404`: the media does not exist; the component shows its "missing"
+    state.
+  - anything else: one retry after 5 s, then the error state.
 - Components use it through a Lit directive, `signedSrc(path)`, so a
   template never sees an unsigned path.
 
@@ -2634,11 +2646,11 @@ Wide:
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-Row columns, wide: photo 40 px · names (`minmax(0, 1fr)`) · day ribbon
-(168 px) · bar (`minmax(80px, 1fr)`) · count (tabular, right-aligned).
+Row columns, wide, in order: photo (40 px), names (`minmax(0, 1fr)`), day
+ribbon (168 px), bar (`minmax(80px, 1fr)`), count (tabular, right-aligned).
 
-Medium: photo 40 px · names with the day ribbon on a line beneath them ·
-count; the bar becomes a 4 px line under the row's text block.
+Medium: photo (40 px), names with the day ribbon on a line beneath them,
+count. The bar becomes a 4 px line under the row's text block.
 
 Narrow (must hold 21 rows at 300 px with no collision):
 
@@ -2783,7 +2795,7 @@ Front Yard    ▢ American Crow     2 min ago   ▮▮▮▮▯▯▯▯
 Deck          ▢ House Finch       9 min ago   ▮▮▯▯▯▯▯▯
 ```
 
-Columns: name · last species · relative time · mini meter (64 px). At
+Columns, in order: name, last species, relative time, mini meter (64 px). At
 medium width the meter drops under the time. At narrow width each source
 takes two lines: name and time, then species; the meter becomes a 2 px line
 under the row.
