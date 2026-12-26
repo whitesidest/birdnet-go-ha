@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [1.0.0b2] - 2026-12-26
+
 ### Security
 
 - After BirdNET-Go rejects the stored password, the integration no longer
@@ -154,7 +156,8 @@ First release.
 - `birdnet_go_detection` and `birdnet_go_new_species` events for automations.
 - Species breakdowns exposed as a table-ready `species` attribute.
 
-[Unreleased]: https://github.com/whitesidest/birdnet-go-ha/compare/v1.0.0b1...HEAD
+[Unreleased]: https://github.com/whitesidest/birdnet-go-ha/compare/v1.0.0b2...HEAD
+[1.0.0b2]: https://github.com/whitesidest/birdnet-go-ha/compare/v1.0.0b1...v1.0.0b2
 [1.0.0b1]: https://github.com/whitesidest/birdnet-go-ha/compare/v0.2.0...v1.0.0b1
 [0.2.0]: https://github.com/whitesidest/birdnet-go-ha/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/whitesidest/birdnet-go-ha/compare/v0.1.0...v0.1.1
