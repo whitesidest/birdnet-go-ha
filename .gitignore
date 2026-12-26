@@ -12,3 +12,6 @@ htmlcov/
 
 # scripts/develop: Home Assistant dev instance config
 /config/
+
+# Built card bundle (frontend/, npm run build); release zips contain it
+custom_components/birdnet_go/www/
