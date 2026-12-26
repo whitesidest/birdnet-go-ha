@@ -791,7 +791,7 @@ export class BirdnetGoActivityDayChart extends BnElement {
   private renderTable(day: DayModel, rows: SpeciesStats[]): TemplateResult {
     const hass = this.resolvedHass;
     const locale = hass?.locale;
-    return html`<table class="sr-only">
+    return html`<div class="sr-only"><table>
       <caption>
         ${this.summary()}
       </caption>
@@ -817,7 +817,7 @@ export class BirdnetGoActivityDayChart extends BnElement {
             </tr>`,
         )}
       </tbody>
-    </table>`;
+    </table></div>`;
   }
 }
 
