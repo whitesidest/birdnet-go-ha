@@ -4,18 +4,11 @@ The upstream stream fires ~16x/sec, so the accumulate-then-flush design is the
 only thing keeping this off the recorder's back. These tests pin the peak-hold
 and clipping-latch semantics that make the summary meaningful.
 """
+
 from __future__ import annotations
 
-import json
-import sys
-from pathlib import Path
-
-import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components"))
-
-from birdnet_go.audio_stream import BirdNetAudioLevelStream  # noqa: E402
-from birdnet_go.coordinator import BirdNetCoordinator  # noqa: E402
+from custom_components.birdnet_go.audio_stream import BirdNetAudioLevelStream
+from custom_components.birdnet_go.coordinator import BirdNetCoordinator
 
 
 def _coord():

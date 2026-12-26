@@ -1,4 +1,5 @@
 """Test fixtures for the BirdNET-Go integration."""
+
 from __future__ import annotations
 
 import json
@@ -11,6 +12,11 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 def load(name: str):
     return json.loads((FIXTURES / name).read_text())
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(enable_custom_integrations):
+    """Let Home Assistant load integrations from custom_components/ in tests."""
 
 
 @pytest.fixture
