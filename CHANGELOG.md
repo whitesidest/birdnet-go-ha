@@ -7,14 +7,66 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
-### In progress: v1.0 refresh
+## [1.0.0b1] - 2026-12-26
 
-A full refresh to v1.0 is underway: bundled Lovelace cards, a WebSocket API,
-authenticated media, access-mode-aware setup, and breaking changes to
-authentication and the uptime sensor. Tracking issue:
-[#25](https://github.com/whitesidest/birdnet-go-ha/issues/25). Entries will be
-grouped under Added, Changed, Deprecated, Removed, Fixed and Security as
-changes land.
+First beta of 1.0, a full refresh of the integration. **Read "Breaking changes"
+before upgrading from 0.2.0.**
+
+### Breaking changes
+
+- **API token removed.** Setup now asks for the server URL and, if the server
+  requires it, the BirdNET-Go password. A stored token is discarded when the
+  entry is migrated, and a server that needs a password asks you to sign in
+  again. Downgrading to 0.2.0 after the migration is not supported.
+- **The uptime sensor is gone.** A "Started" timestamp sensor replaces
+  `sensor.*_uptime`; update dashboards, automations and templates that use it.
+- **LAN-only media URL attributes removed.** `thumbnail_url`,
+  `spectrogram_url` and `clip_url` pointed straight at the BirdNET-Go server.
+  Use the new image entities or the cards instead.
+- **Other attributes trimmed.** `image_attribution` and `image_license` are
+  now shown by the cards; `stream_url`, `enabled` and `models` are removed from
+  "Recently active" (`source_type` remains); `timestamp` on detection sensors is
+  now `detected_at`; `days_this_year`, `days_this_season` and `current_season`
+  remain only in bus event data; `environment` and `build_date` on "Online" are
+  now in diagnostics.
+- **Minimum Home Assistant is 2025.2.0** (was 2024.6.0).
+
+### Added
+
+- Six bundled Lovelace cards (latest detection, species, sources, activity,
+  stats and server), each with a visual editor and light and dark themes, plus
+  a species detail dialog with spectrogram playback. They are registered
+  automatically; an option turns that off.
+- A `custom:birdnet-go` dashboard and view strategy, and an example dashboard.
+- Sign-in with a password, guest access, reauthentication and reconfiguration.
+  The server can be given as a URL, including HTTPS and a base path.
+- Media served through Home Assistant with signed URLs, so photos,
+  spectrograms and clips work away from the LAN.
+- `image` entities for the latest detection's photo and spectrogram, and
+  `event` entities for detections, new species, and firsts of the year and
+  season.
+- Sensors: top species today, last new species, disk used, started, and
+  per-source detections today.
+- Response services `birdnet_go.get_detections`, `get_daily_summary` and
+  `get_species_summary`, and a WebSocket API for the cards.
+- Diagnostics download, and repair notices for guest access, unsupported server
+  versions and unsupported sign-in methods.
+- Options to choose which sources to monitor.
+- Release zips installed through HACS.
+
+### Changed
+
+- Audio sources are identified across renamed or re-addressed streams and
+  include sound cards, not only RTSP streams. Existing entities keep their ids.
+- Entity names and icons are translatable, and long species lists are no longer
+  written to the recorder.
+- Bus events carry `entry_id`, `detected_at` and `is_new_species` in addition to
+  their 0.2.0 keys.
+
+### Fixed
+
+- New-species events never fired.
+- "Species this week" reported all-time counts.
 
 ## [0.2.0] - 2026-09-01
 
@@ -65,7 +117,8 @@ First release.
 - `birdnet_go_detection` and `birdnet_go_new_species` events for automations.
 - Species breakdowns exposed as a table-ready `species` attribute.
 
-[Unreleased]: https://github.com/whitesidest/birdnet-go-ha/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/whitesidest/birdnet-go-ha/compare/v1.0.0b1...HEAD
+[1.0.0b1]: https://github.com/whitesidest/birdnet-go-ha/compare/v0.2.0...v1.0.0b1
 [0.2.0]: https://github.com/whitesidest/birdnet-go-ha/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/whitesidest/birdnet-go-ha/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/whitesidest/birdnet-go-ha/releases/tag/v0.1.0
