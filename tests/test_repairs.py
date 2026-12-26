@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 from unittest.mock import patch
 
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 import pytest
@@ -21,13 +21,6 @@ from custom_components.birdnet_go.api import (
 from custom_components.birdnet_go.const import CONF_PASSWORD, DOMAIN
 from custom_components.birdnet_go.repairs import async_update_issues, issue_id
 from tests.mock_server.server import MockBirdNet
-
-
-@pytest.fixture(autouse=True)
-def no_reauth_flow() -> Iterator[None]:
-    """Auth failures also start reauth, which is the config flow's business."""
-    with patch.object(ConfigEntry, "async_start_reauth"):
-        yield
 
 
 def _issue(

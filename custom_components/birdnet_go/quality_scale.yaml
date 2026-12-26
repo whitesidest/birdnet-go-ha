@@ -20,14 +20,8 @@ rules:
       reads. They are not in home-assistant/brands, so older versions show a
       placeholder.
   common-modules: done
-  config-flow:
-    status: todo
-    comment: >-
-      Set-up is through the UI, but the flow still asks for the v0.2.0 host, port
-      and token. The URL and password flow is issue 7.
-  config-flow-test-coverage:
-    status: todo
-    comment: Issue 7.
+  config-flow: done
+  config-flow-test-coverage: done
   dependency-transparency:
     status: exempt
     comment: No requirements; the API client is part of the integration.
@@ -70,14 +64,10 @@ rules:
   parallel-updates:
     status: todo
     comment: Set for event and image; sensor and binary_sensor are missing it (issue 8).
-  reauthentication-flow:
-    status: todo
-    comment: >-
-      Setup and polling raise ConfigEntryAuthFailed, but the flow has no reauth
-      step yet (issue 7).
+  reauthentication-flow: done
   test-coverage:
     status: todo
-    comment: config_flow.py is far below 95% coverage (issues 7 and 12).
+    comment: Some modules are still below 95% (issue 12).
 
   # Gold
   devices: done
@@ -124,9 +114,7 @@ rules:
   icon-translations:
     status: todo
     comment: There is no icons.json yet (issue 8).
-  reconfiguration-flow:
-    status: todo
-    comment: Issue 7.
+  reconfiguration-flow: done
   repair-issues: done
   stale-devices: done
 
