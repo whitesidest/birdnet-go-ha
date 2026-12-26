@@ -173,7 +173,9 @@
           "event_type": {
             "state": {
               "detection": "Detection",
-              "new_species": "New species"
+              "new_species": "New species",
+              "new_this_year": "New this year",
+              "new_this_season": "New this season"
             }
           }
         }

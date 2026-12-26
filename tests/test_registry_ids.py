@@ -113,7 +113,8 @@ async def test_v020_unique_ids_and_entity_ids_survive(
         assert hass.states.get(entity_id) is not None, entity_id
         assert not hass.states.get(entity_id).attributes.get("restored"), entity_id
     # No duplicates: nothing new was registered for the v0.2.0 keys.
-    assert set(after) == set(expected)
+    # v0.2.0 had no event or image platform; those rows are all new.
+    assert {k for k in after if k[0] not in ("event", "image")} == set(expected)
 
     # Source keys came from the v0.2.0 devices and kept their devices.
     registry = entry.runtime_data.sources

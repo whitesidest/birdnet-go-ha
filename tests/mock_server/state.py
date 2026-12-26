@@ -92,6 +92,9 @@ class Detection:
     confidence: float
     clip_name: str
     model_type: str = "bird"
+    # REST rows only, as upstream: heard before, but a first this year or season.
+    new_this_year: bool = False
+    new_this_season: bool = False
 
 
 @dataclass(eq=False)
@@ -267,6 +270,8 @@ class MockState:
         confidence: float | None = None,
         new_species: bool = False,
         scientific_name: str | None = None,
+        new_this_year: bool = False,
+        new_this_season: bool = False,
     ) -> Detection:
         """Record a detection and push it to every detection subscriber."""
         common = (self.find_species(species) or species) if species else None
@@ -311,6 +316,8 @@ class MockState:
             species_code=code,
             confidence=confidence,
             clip_name=clip,
+            new_this_year=new_this_year,
+            new_this_season=new_this_season,
         )
         self.detections.append(detection)
         self._count(detection)
@@ -431,6 +438,13 @@ class MockState:
             }
         else:
             out |= {"isNewThisYear": True, "isNewThisSeason": True}
+        # A zero day count is omitted.
+        if det.new_this_year:
+            out["isNewThisYear"] = True
+            out.pop("daysThisYear", None)
+        if det.new_this_season:
+            out["isNewThisSeason"] = True
+            out.pop("daysThisSeason", None)
         if authed:
             out["source"] = {
                 "id": det.source.url,
