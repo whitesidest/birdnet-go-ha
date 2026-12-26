@@ -1,0 +1,71 @@
+get_detections:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: birdnet_go
+    limit:
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    offset:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+    species:
+      example: Corvus brachyrhynchos
+      selector:
+        text:
+    source:
+      example: front_yard
+      selector:
+        text:
+    start_date:
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+    min_confidence:
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.01
+          mode: slider
+
+get_daily_summary:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: birdnet_go
+    date:
+      selector:
+        date:
+
+get_species_summary:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: birdnet_go
+    start_date:
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+    limit:
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 500
+          mode: box
