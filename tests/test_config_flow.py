@@ -4,20 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 import ssl
-from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.birdnet_go.api import (
-    AccessMode,
-    AccessState,
     AppConfig,
     BirdNetGoAuthError,
     BirdNetGoAuthUnsupportedError,
@@ -50,8 +47,14 @@ CLIENT = "custom_components.birdnet_go.config_flow.BirdNetGoClient"
 
 
 @pytest.fixture(autouse=True)
-def mock_setup_entry() -> Iterator[AsyncMock]:
-    """Created and reloaded entries do not run the integration's setup."""
+def mock_setup_entry(request: pytest.FixtureRequest) -> Iterator[AsyncMock | None]:
+    """Created and reloaded entries do not run the integration's setup.
+
+    Tests that use ``mock_config_entry`` set the integration up for real.
+    """
+    if "mock_config_entry" in request.fixturenames:
+        yield None
+        return
     with (
         patch(
             "custom_components.birdnet_go.async_setup_entry", return_value=True
@@ -679,35 +682,6 @@ async def test_reconfigure_oauth_only(
 # --- options ------------------------------------------------------------------
 
 
-def _source(key: str, name: str) -> SimpleNamespace:
-    return SimpleNamespace(key=key, name=name)
-
-
-def _runtime(mode: AccessMode | None, sources: Any) -> SimpleNamespace:
-    """A stand-in for ``BirdNetGoRuntime`` (architecture.md §7.1)."""
-    client = MagicMock()
-    if mode is None:
-        type(client).access = property(
-            lambda _self: (_ for _ in ()).throw(RuntimeError("not connected"))
-        )
-    else:
-        client.access = AccessState(
-            mode=mode,
-            security_enabled=mode is not AccessMode.OPEN,
-            private_mode=False,
-            via_bypass=False,
-            version="20260716",
-        )
-    return SimpleNamespace(client=client, sources=SimpleNamespace(sources=sources))
-
-
-SOURCES = {
-    "front_yard": _source("front_yard", "Front Yard"),
-    "deck": _source("deck", "Deck"),
-    "garage": _source("garage", "garage"),
-}
-
-
 def _options_entry(hass: HomeAssistant, **options: Any) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -717,6 +691,17 @@ def _options_entry(hass: HomeAssistant, **options: Any) -> MockConfigEntry:
         options=options,
     )
     entry.add_to_hass(hass)
+    return entry
+
+
+async def _setup(
+    hass: HomeAssistant, entry: MockConfigEntry, **options: Any
+) -> MockConfigEntry:
+    """Set the integration up for real against the mock."""
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, options=options)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
     return entry
 
 
@@ -768,11 +753,13 @@ async def test_options_out_of_range(hass: HomeAssistant) -> None:
         )
 
 
-@pytest.mark.parametrize("sources", [SOURCES, list(SOURCES.values())])
-async def test_options_sources(hass: HomeAssistant, sources: Any) -> None:
+async def test_options_sources(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
     """The form lists sources to monitor; the option stores the excluded ones."""
-    entry = _options_entry(
+    entry = await _setup(
         hass,
+        mock_config_entry,
         **{
             CONF_EXCLUDED_SOURCES: ["deck", "gone"],
             CONF_MIN_CONFIDENCE: 0.7,
@@ -780,11 +767,11 @@ async def test_options_sources(hass: HomeAssistant, sources: Any) -> None:
             CONF_REGISTER_CARDS: False,
         },
     )
-    entry.runtime_data = _runtime(AccessMode.PASSWORD, sources)
+    assert entry.state is ConfigEntryState.LOADED
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     defaults = _defaults(result)
-    assert sorted(defaults[CONF_EXCLUDED_SOURCES]) == ["front_yard", "garage"]
+    assert sorted(defaults[CONF_EXCLUDED_SOURCES]) == ["front_yard", "guest_gate"]
     assert defaults[CONF_MIN_CONFIDENCE] == 70
     assert defaults[CONF_AUDIO_LEVEL_INTERVAL] == 30
     assert defaults[CONF_REGISTER_CARDS] is False
@@ -794,37 +781,32 @@ async def test_options_sources(hass: HomeAssistant, sources: Any) -> None:
         if key == CONF_EXCLUDED_SOURCES
     )
     labels = [option["label"] for option in selector.config["options"]]
-    assert labels == ["Deck", "Front Yard", "garage"]
+    assert labels == ["Deck", "Front Yard", "Guest Gate"]
     assert selector.config["multiple"] is True
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
-            CONF_EXCLUDED_SOURCES: ["deck", "garage"],
+            CONF_EXCLUDED_SOURCES: ["deck", "guest_gate"],
             CONF_MIN_CONFIDENCE: 70,
             CONF_AUDIO_LEVEL_INTERVAL: 30,
             CONF_REGISTER_CARDS: True,
         },
     )
+    await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     # "gone" is not known right now, so it stays excluded.
     assert entry.options[CONF_EXCLUDED_SOURCES] == ["gone", "front_yard"]
     assert entry.options[CONF_MIN_CONFIDENCE] == 0.7
     assert entry.options[CONF_REGISTER_CARDS] is True
+    # The options change reloads the entry with the new exclusions.
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.sources.excluded == {"gone", "front_yard"}
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize(
-    ("mode", "sources"),
-    [(AccessMode.GUEST, SOURCES), (None, SOURCES), (AccessMode.OPEN, {})],
-)
-async def test_options_sources_hidden(
-    hass: HomeAssistant, mode: AccessMode | None, sources: Any
-) -> None:
-    """Hidden in guest mode, before connecting and with no known source."""
-    entry = _options_entry(hass, **{CONF_EXCLUDED_SOURCES: ["deck"]})
-    entry.runtime_data = _runtime(mode, sources)
+async def _assert_sources_hidden(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
-
     assert CONF_EXCLUDED_SOURCES not in _defaults(result)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
@@ -834,4 +816,31 @@ async def test_options_sources_hidden(
             CONF_REGISTER_CARDS: True,
         },
     )
+    await hass.async_block_till_done()
     assert entry.options[CONF_EXCLUDED_SOURCES] == ["deck"]
+
+
+@pytest.mark.parametrize("mock_birdnet", ["guest"], indirect=True)
+async def test_options_sources_hidden_guest(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    entry = await _setup(hass, mock_config_entry, **{CONF_EXCLUDED_SOURCES: ["deck"]})
+    assert entry.runtime_data.sources.guest
+    await _assert_sources_hidden(hass, entry)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_options_sources_hidden_when_none_known(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    entry = await _setup(hass, mock_config_entry, **{CONF_EXCLUDED_SOURCES: ["deck"]})
+    registry = entry.runtime_data.sources
+    for key in registry.keys:
+        registry.async_remove(key, remove_device=False)
+    await _assert_sources_hidden(hass, entry)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_options_sources_hidden_not_loaded(hass: HomeAssistant) -> None:
+    entry = _options_entry(hass, **{CONF_EXCLUDED_SOURCES: ["deck"]})
+    await _assert_sources_hidden(hass, entry)

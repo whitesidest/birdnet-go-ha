@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Iterable, Mapping
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 import logging
 from typing import Any
@@ -33,7 +33,6 @@ import voluptuous as vol
 from yarl import URL
 
 from .api import (
-    AccessMode,
     AppConfig,
     BirdNetGoAuthError,
     BirdNetGoAuthUnsupportedError,
@@ -62,6 +61,7 @@ from .const import (
     MAX_AUDIO_LEVEL_INTERVAL,
     MIN_AUDIO_LEVEL_INTERVAL,
 )
+from .runtime import BirdNetGoRuntime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -410,18 +410,10 @@ def _known_sources(entry: ConfigEntry) -> dict[str, str]:
 
     Reads the ``SourceRegistry`` of the running entry (architecture.md §6, §7.1).
     """
-    runtime = getattr(entry, "runtime_data", None)
-    if runtime is None:
+    runtime: BirdNetGoRuntime | None = getattr(entry, "runtime_data", None)
+    if runtime is None or runtime.sources.guest:
         return {}
-    try:
-        if runtime.client.access.mode is AccessMode.GUEST:
-            return {}
-    except RuntimeError:  # client not connected
-        return {}
-    sources: Iterable[Any] = runtime.sources.sources
-    if isinstance(sources, Mapping):
-        sources = sources.values()
-    return {source.key: source.name for source in sources}
+    return {source.key: source.name for source in runtime.sources}
 
 
 class BirdNetGoOptionsFlow(OptionsFlow):
