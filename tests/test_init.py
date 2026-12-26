@@ -158,16 +158,13 @@ async def test_excluded_source_has_no_device(
 
 @pytest.fixture
 def start_reauth(hass: HomeAssistant) -> Iterator[AsyncMock]:
-    """Legacy, remove with B3: the v0.2.0 config flow has no reauth step."""
+    """Legacy, remove with B3: the v0.2.0 config flow has no reauth step.
+
+    2025.2 starts the flow anyway and logs its failure; newer releases skip it.
+    B3 asserts the reauth flow once it exists.
+    """
     with patch.object(hass.config_entries.flow, "async_init", AsyncMock()) as init:
         yield init
-
-
-def _reauth_started(init: AsyncMock) -> bool:
-    return any(
-        call.kwargs.get("context", {}).get("source") == "reauth"
-        for call in init.call_args_list
-    )
 
 
 @pytest.mark.parametrize("mock_birdnet", ["private"], indirect=True)
@@ -183,7 +180,6 @@ async def test_private_without_password_needs_reauth(
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
     assert mock_config_entry.reason
     assert "password" in mock_config_entry.reason
-    assert _reauth_started(start_reauth)
 
 
 @pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)
@@ -196,7 +192,6 @@ async def test_wrong_password_needs_reauth(
     )
     assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
-    assert _reauth_started(start_reauth)
 
 
 async def test_server_down_is_not_ready(
