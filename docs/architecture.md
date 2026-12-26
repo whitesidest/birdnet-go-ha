@@ -1551,6 +1551,9 @@ The server answers with a result of `null`, then sends events with the same
 (The `"…"` entries stand for the objects of [§10.2](#102-shared-objects);
 real messages contain them in full.)
 
+`sources` lists the monitored sources: sources excluded in the options are
+left out, as they have no device or entities.
+
 Later events:
 
 **`update`** carries the sections that changed. A section is a top-level key
@@ -1593,8 +1596,8 @@ known. Keys are source keys:
 ```
 
 **`pending`** (only with `pending: true`), each time BirdNET-Go publishes
-its list of in-progress detections. The list is complete each time and may
-be empty:
+its list of in-progress detections, and once right after the snapshot when
+that list is not empty. The list is complete each time and may be empty:
 
 ```json
 {"id": 2, "type": "event", "event": {
@@ -1620,16 +1623,21 @@ or removed. The server then drops the subscription:
 {"id": 2, "type": "event", "event": {"type": "closed", "reason": "unloaded"}}
 ```
 
-`reason` is `unloaded` (reload, options change, disable) or `removed`. After
-`unloaded` the store subscribes again with backoff
+`reason` is `unloaded` (reload, options change, disable) or `removed`.
+Updates stop as soon as the unload starts. Home Assistant unloads an entry
+before removing it, so `closed` is sent when what follows the unload is
+known: the removal (`removed`), a new setup (`unloaded`), or nothing within
+2 seconds (`unloaded`). After `unloaded` the store subscribes again with
+backoff
 ([§15.2](#152-data-store)); a new subscription starts with a new `snapshot`.
 
 Implementation notes for B6: register the unsubscribe function in
 `connection.subscriptions[msg["id"]]`; attach to `SIGNAL_DETECTION`,
 `SIGNAL_STREAM_STATE`, `SIGNAL_AUDIO_LEVEL`, `SIGNAL_SOURCES`, the
 coordinator listener, and (when asked) `SIGNAL_PENDING` and
-`async_subscribe_live_levels`; register `entry.async_on_unload` to send
-`closed`. Serialisers live in `websocket_api.py` and are the single place
+`async_subscribe_live_levels`; follow `SIGNAL_CONFIG_ENTRY_CHANGED` to send
+`closed` (a dispatcher connection, unlike `entry.async_on_unload`, is
+released when the client unsubscribes). Serialisers live in `websocket_api.py` and are the single place
 where models become contract JSON; services reuse them where shapes match.
 
 ### 10.5 `birdnet_go/species`
