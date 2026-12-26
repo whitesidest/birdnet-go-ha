@@ -1,0 +1,40 @@
+name: Frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  build:
+    name: typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Check the bundle
+        run: |
+          bundle=../custom_components/birdnet_go/www/birdnet-go-cards.js
+          test -s "$bundle"
+          ls -la ../custom_components/birdnet_go/www
+          if find ../custom_components/birdnet_go/www -type f ! -name birdnet-go-cards.js | grep -q .; then
+            echo "The build must emit exactly one file" >&2
+            exit 1
+          fi
