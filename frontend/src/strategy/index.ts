@@ -1,83 +1,101 @@
 /**
  * Dashboard and view strategies (architecture.md §16.7).
  *
- * Placeholder from F1, replaced by F7: it builds the documented layout with
- * the cards' default options and no `hide`/`cards` handling yet.
+ *   # A whole dashboard: one view per BirdNET-Go server
+ *   strategy:
+ *     type: custom:birdnet-go
+ *
+ *   # One view inside an existing dashboard
+ *   views:
+ *     - strategy:
+ *         type: custom:birdnet-go
+ *         entry_id: 01JF0000000000000000000000   # optional: the first server otherwise
+ *         hide: [server]
+ *         cards:
+ *           species: {rows: 12}
+ *
+ * Home Assistant calls the static `generate` of `ll-strategy-dashboard-<name>`
+ * and `ll-strategy-view-<name>` each time the dashboard loads, so the layout
+ * follows the configured servers without being saved anywhere.
  */
-import { fetchEntries } from "../data/commands";
+import { fetchEntries, UNKNOWN_COMMAND, toWsError } from "../data/commands";
 import { localize } from "../localize/localize";
-import type { CardKey, EntrySummary, StrategyConfig } from "../types/contract";
+import type { EntrySummary, StrategyConfig, WsError } from "../types/contract";
 import type { HomeAssistant } from "../types/ha";
 import { defineElement } from "../util/dom";
+import {
+  buildDashboard,
+  buildView,
+  errorMessage,
+  messageView,
+  noEntriesMessage,
+  pickEntry,
+  unknownEntryMessage,
+  type LovelaceConfig,
+  type Translate,
+} from "./layout";
 
-type LovelaceConfig = Record<string, unknown>;
+export * from "./layout";
 
-async function loadEntries(hass: HomeAssistant): Promise<EntrySummary[]> {
+type EntriesResult = { entries: EntrySummary[]; error: null } | { entries: null; error: WsError };
+
+/**
+ * The configured servers. Home Assistant answers `unknown_command` when the
+ * integration is not loaded at all, which means the same as "none set up".
+ */
+async function loadEntries(hass: HomeAssistant): Promise<EntriesResult> {
   try {
-    return (await fetchEntries(hass)).entries;
-  } catch {
-    return [];
+    return { entries: (await fetchEntries(hass)).entries, error: null };
+  } catch (err) {
+    const error = toWsError(err);
+    return error.code === UNKNOWN_COMMAND ? { entries: [], error: null } : { entries: null, error };
   }
 }
 
-function markdownView(content: string, title?: string): LovelaceConfig {
-  return {
-    title: title ?? "BirdNET-Go",
-    icon: "mdi:bird",
-    cards: [{ type: "markdown", content }],
-  };
+const translator =
+  (hass: HomeAssistant): Translate =>
+  (key, vars) =>
+    localize(hass, key, vars);
+
+export async function generateView(config: Partial<StrategyConfig>, hass: HomeAssistant): Promise<LovelaceConfig> {
+  const t = translator(hass);
+  const result = await loadEntries(hass);
+  if (result.error) {
+    // The list is unavailable, but a named server can still be shown: its
+    // cards report their own state.
+    if (config.entry_id) {
+      return buildView({ entry_id: config.entry_id, title: t("strategy.title"), access_mode: null }, config, t);
+    }
+    return messageView(errorMessage(result.error.message, t), config, t);
+  }
+  const { entries } = result;
+  const entry = pickEntry(entries, config.entry_id);
+  if (entry) return buildView(entry, config, t);
+  if (config.entry_id) return messageView(unknownEntryMessage(config.entry_id, entries, t), config, t);
+  return messageView(noEntriesMessage(t), config, t);
 }
 
-const card = (key: CardKey, entryId: string): LovelaceConfig => ({
-  type: `custom:birdnet-go-${key}-card`,
-  entry_id: entryId,
-  grid_options: { columns: 12 },
-});
+export async function generateDashboard(
+  config: Partial<StrategyConfig>,
+  hass: HomeAssistant,
+): Promise<LovelaceConfig> {
+  const t = translator(hass);
+  const result = await loadEntries(hass);
+  if (result.error) {
+    return { title: t("strategy.title"), views: [messageView(errorMessage(result.error.message, t), config, t)] };
+  }
+  return buildDashboard(result.entries, config, t);
+}
 
 class BirdnetGoViewStrategy extends HTMLElement {
-  static async generate(config: StrategyConfig, hass: HomeAssistant): Promise<LovelaceConfig> {
-    let entryId = config.entry_id;
-    if (!entryId) {
-      const entries = await loadEntries(hass);
-      if (entries.length === 0) return markdownView(localize(hass, "placeholder.no_entries"));
-      if (entries.length > 1) {
-        return markdownView(
-          localize(hass, "placeholder.choose_entry", {
-            entries: entries.map((e) => `${e.title} (\`${e.entry_id}\`)`).join(", "),
-          }),
-        );
-      }
-      entryId = (entries[0] as EntrySummary).entry_id;
-    }
-    const heading = (key: string) => ({ type: "heading", heading: localize(hass, key) });
-    return {
-      type: "sections",
-      max_columns: 3,
-      sections: [
-        { type: "grid", cards: [heading("placeholder.section_now"), card("detection", entryId), card("stats", entryId)] },
-        { type: "grid", cards: [heading("placeholder.section_today"), card("species", entryId), card("activity", entryId)] },
-        { type: "grid", cards: [heading("placeholder.section_station"), card("sources", entryId), card("server", entryId)] },
-      ],
-    };
+  static generate(config: StrategyConfig, hass: HomeAssistant): Promise<LovelaceConfig> {
+    return generateView(config, hass);
   }
 }
 
 class BirdnetGoDashboardStrategy extends HTMLElement {
-  static async generate(config: StrategyConfig, hass: HomeAssistant): Promise<LovelaceConfig> {
-    const entries = await loadEntries(hass);
-    const chosen = config.entry_id ? entries.filter((e) => e.entry_id === config.entry_id) : entries;
-    if (chosen.length === 0) {
-      return { title: "BirdNET-Go", views: [markdownView(localize(hass, "placeholder.no_entries"))] };
-    }
-    return {
-      title: "BirdNET-Go",
-      views: chosen.map((entry) => ({
-        title: config.title ?? entry.title,
-        icon: config.icon ?? "mdi:bird",
-        path: entry.entry_id.toLowerCase(),
-        strategy: { type: "custom:birdnet-go", entry_id: entry.entry_id },
-      })),
-    };
+  static generate(config: StrategyConfig, hass: HomeAssistant): Promise<LovelaceConfig> {
+    return generateDashboard(config, hass);
   }
 }
 
