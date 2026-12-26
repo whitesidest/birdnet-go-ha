@@ -31,6 +31,9 @@ from .coordinator import BirdNetGoCoordinator
 from .entity import BirdNetGoHubEntity, BirdNetGoSourceEntity
 from .runtime import BirdNetGoConfigEntry
 
+# State comes from the coordinator and the streams; nothing is polled per entity.
+PARALLEL_UPDATES = 0
+
 
 @dataclass(frozen=True, kw_only=True)
 class BirdNetGoHubBinarySensorDescription(BinarySensorEntityDescription):

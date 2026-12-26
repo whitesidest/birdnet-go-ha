@@ -32,6 +32,9 @@ from .entity import BirdNetGoEntity, BirdNetGoHubEntity, BirdNetGoSourceEntity
 from .runtime import BirdNetGoConfigEntry
 from .sources import source_device_identifier
 
+# State comes from the coordinator and the streams; nothing is polled per entity.
+PARALLEL_UPDATES = 0
+
 SPECIES_ROWS_MAX = 50
 
 type SensorValue = StateType | datetime
