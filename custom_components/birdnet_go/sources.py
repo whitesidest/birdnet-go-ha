@@ -392,9 +392,7 @@ class SourceRegistry:
         for url in source.urls:
             self._by_url.pop(url, None)
         registry = dr.async_get(self.hass)
-        device = registry.async_get_device(
-            identifiers={source_device_identifier(self.entry.entry_id, key)}
-        )
+        device = self._find_device(source_device_identifier(self.entry.entry_id, key))
         if device is not None and remove_device:
             registry.async_remove_device(device.id)
         self._schedule_save()
@@ -426,31 +424,45 @@ class SourceRegistry:
             return
         registry = dr.async_get(self.hass)
         identifier = source_device_identifier(self.entry.entry_id, source.key)
-        device = registry.async_get_device(identifiers={identifier})
+        device = self._find_device(identifier)
         if device is None:
             if not create:
                 return
-            hub = (DOMAIN, self.entry.entry_id)
-            if registry.async_get_device(identifiers={hub}) is None:
-                registry.async_get_or_create(
-                    config_entry_id=self.entry.entry_id,
-                    identifiers={hub},
-                    manufacturer=MANUFACTURER,
-                    model=MANUFACTURER,
-                    name=self.entry.title,
-                )
-            registry.async_get_or_create(
+            hub_identifier = (DOMAIN, self.entry.entry_id)
+            hub = self._find_device(hub_identifier) or registry.async_get_or_create(
+                config_entry_id=self.entry.entry_id,
+                identifiers={hub_identifier},
+                manufacturer=MANUFACTURER,
+                model=MANUFACTURER,
+                name=self.entry.title,
+            )
+            device = registry.async_get_or_create(
                 config_entry_id=self.entry.entry_id,
                 identifiers={identifier},
                 manufacturer=MANUFACTURER,
                 model=source_model(source.type),
                 name=source.name,
-                via_device=hub,
             )
+            # via_device_id, not via_device: the latter is deprecated in newer
+            # Home Assistant and the former is not accepted by 2025.2's
+            # async_get_or_create.
+            registry.async_update_device(device.id, via_device_id=hub.id)
             return
         registry.async_update_device(
             device.id, name=source.name, model=source_model(source.type)
         )
+
+    def _find_device(self, identifier: tuple[str, str]) -> dr.DeviceEntry | None:
+        """This entry's device with ``identifier``.
+
+        ``async_get_device`` is deprecated in newer Home Assistant and its
+        replacement does not exist in 2025.2, so search the entry's devices.
+        """
+        registry = dr.async_get(self.hass)
+        for device in dr.async_entries_for_config_entry(registry, self.entry.entry_id):
+            if identifier in device.identifiers:
+                return device
+        return None
 
     @callback
     def _notify(self) -> None:

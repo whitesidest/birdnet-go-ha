@@ -31,6 +31,7 @@ from custom_components.birdnet_go.sources import (
     slugify_source,
     source_model,
 )
+from tests.conftest import find_device
 
 DECK = AudioSource("rtsp_e0f5dcab", "Deck", "rtsp")
 FRONT = AudioSource("rtsp_24de803e", "Front Yard", "rtsp")
@@ -120,9 +121,7 @@ async def test_rename_keeps_the_key_and_updates_the_device(
     registry.observe_listing([AudioSource(DECK.registry_id, "Back Deck", "rtsp")])
     assert registry.keys == ["deck"]
     assert registry.get("deck").name == "Back Deck"
-    device = dr.async_get(hass).async_get_device(
-        identifiers={(DOMAIN, f"{entry.entry_id}_deck")}
-    )
+    device = find_device(hass, entry.entry_id, f"{entry.entry_id}_deck")
     assert device.name == "Back Deck"
     assert events
 
@@ -166,14 +165,8 @@ async def test_excluded_sources_resolve_but_get_no_device(
     registry.async_sync_devices()
     assert registry.resolve(_info(registry_id=DECK.registry_id)).key == "deck"
     assert [s.key for s in registry.monitored()] == ["garden_mic"]
-    devices = dr.async_get(hass)
-    assert (
-        devices.async_get_device(identifiers={(DOMAIN, f"{entry.entry_id}_deck")})
-        is None
-    )
-    card = devices.async_get_device(
-        identifiers={(DOMAIN, f"{entry.entry_id}_garden_mic")}
-    )
+    assert find_device(hass, entry.entry_id, f"{entry.entry_id}_deck") is None
+    card = find_device(hass, entry.entry_id, f"{entry.entry_id}_garden_mic")
     assert card.model == "Sound card"
 
 
@@ -236,10 +229,5 @@ async def test_stale_sources_are_removed(
     registry.get("front_yard").last_seen = date.today() - timedelta(days=8)
     registry.observe_listing([DECK])
     assert "front_yard" not in registry
-    assert (
-        dr.async_get(hass).async_get_device(
-            identifiers={(DOMAIN, f"{entry.entry_id}_front_yard")}
-        )
-        is None
-    )
+    assert find_device(hass, entry.entry_id, f"{entry.entry_id}_front_yard") is None
     await registry.async_flush()

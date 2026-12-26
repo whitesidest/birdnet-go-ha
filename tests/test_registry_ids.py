@@ -79,8 +79,8 @@ async def test_v020_unique_ids_and_entity_ids_survive(
             manufacturer="BirdNET-Go",
             model="Audio Source",
             name=name,
-            via_device=(DOMAIN, entry.entry_id),
         )
+        devices.async_update_device(device.id, via_device_id=hub.id)
         for platform, key, suffix in SOURCE:
             unique_id = f"{entry.entry_id}_{source_key}_{key}"
             entity_id = f"{platform}.{source_key}_{suffix}"

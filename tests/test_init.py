@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -20,6 +20,7 @@ from custom_components.birdnet_go.const import (
     DOMAIN,
 )
 from custom_components.birdnet_go.runtime import BirdNetGoRuntime
+from tests.conftest import find_device
 from tests.mock_server.server import MockBirdNet
 
 SOURCE_KEYS = {"deck", "front_yard", "guest_gate"}
@@ -124,14 +125,13 @@ async def test_guest_mode_has_no_source_devices(
 async def test_sound_card_gets_a_device(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
-    devices = dr.async_get(hass)
-    device = devices.async_get_device(
-        identifiers={(DOMAIN, f"{init_integration.entry_id}_garden_mic")}
+    device = find_device(
+        hass, init_integration.entry_id, f"{init_integration.entry_id}_garden_mic"
     )
     assert device is not None
     assert device.name == "Garden Mic"
     assert device.model == "Sound card"
-    hub = devices.async_get_device(identifiers={(DOMAIN, init_integration.entry_id)})
+    hub = find_device(hass, init_integration.entry_id, init_integration.entry_id)
     assert device.via_device_id == hub.id
     assert hass.states.get("sensor.garden_mic_last_species") is not None
 
@@ -157,15 +157,22 @@ async def test_excluded_source_has_no_device(
 
 
 @pytest.fixture
-def start_reauth() -> Iterator[MagicMock]:
+def start_reauth(hass: HomeAssistant) -> Iterator[AsyncMock]:
     """Legacy, remove with B3: the v0.2.0 config flow has no reauth step."""
-    with patch("homeassistant.config_entries.ConfigEntry.async_start_reauth") as start:
-        yield start
+    with patch.object(hass.config_entries.flow, "async_init", AsyncMock()) as init:
+        yield init
+
+
+def _reauth_started(init: AsyncMock) -> bool:
+    return any(
+        call.kwargs.get("context", {}).get("source") == "reauth"
+        for call in init.call_args_list
+    )
 
 
 @pytest.mark.parametrize("mock_birdnet", ["private"], indirect=True)
 async def test_private_without_password_needs_reauth(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, start_reauth: MagicMock
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, start_reauth: AsyncMock
 ) -> None:
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
@@ -176,12 +183,12 @@ async def test_private_without_password_needs_reauth(
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
     assert mock_config_entry.reason
     assert "password" in mock_config_entry.reason
-    start_reauth.assert_called_once()
+    assert _reauth_started(start_reauth)
 
 
 @pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)
 async def test_wrong_password_needs_reauth(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, start_reauth: MagicMock
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, start_reauth: AsyncMock
 ) -> None:
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
@@ -189,7 +196,7 @@ async def test_wrong_password_needs_reauth(
     )
     assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
-    start_reauth.assert_called_once()
+    assert _reauth_started(start_reauth)
 
 
 async def test_server_down_is_not_ready(
@@ -221,9 +228,8 @@ async def test_remove_device_only_when_absent(
     from custom_components.birdnet_go import async_remove_config_entry_device
 
     entry = init_integration
-    devices = dr.async_get(hass)
-    deck = devices.async_get_device(identifiers={(DOMAIN, f"{entry.entry_id}_deck")})
-    hub = devices.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    deck = find_device(hass, entry.entry_id, f"{entry.entry_id}_deck")
+    hub = find_device(hass, entry.entry_id, entry.entry_id)
     assert not await async_remove_config_entry_device(hass, entry, hub)
     assert not await async_remove_config_entry_device(hass, entry, deck)
     entry.runtime_data.sources.get("deck").present = False

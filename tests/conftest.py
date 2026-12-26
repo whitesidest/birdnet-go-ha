@@ -19,6 +19,16 @@ from tests.mock_server.fixture import mock_birdnet  # noqa: F401  (fixture)
 from tests.mock_server.server import MockBirdNet
 
 
+def find_device(hass, entry_id: str, ident: str):
+    """The entry's device with identifier ``(DOMAIN, ident)``; version-neutral."""
+    from homeassistant.helpers import device_registry as dr
+
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id):
+        if (DOMAIN, ident) in device.identifiers:
+            return device
+    return None
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Let Home Assistant load integrations from custom_components/ in tests."""
