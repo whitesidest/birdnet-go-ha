@@ -197,3 +197,10 @@ entity state and events, and the **audio level update interval** in seconds
 ## License
 
 MIT
+
+## Contributing
+
+Bug reports, feature requests and pull requests are welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, test and lint
+commands, and branch and PR conventions. Release history is in
+[CHANGELOG.md](CHANGELOG.md).

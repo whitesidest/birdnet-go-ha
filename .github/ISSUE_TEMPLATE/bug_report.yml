@@ -1,0 +1,88 @@
+name: Bug report
+description: Something in the BirdNET-Go integration is broken or behaves unexpectedly
+title: "[Bug] "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please fill in as much as you can.
+        **Do not paste API tokens, passwords, or private hostnames/IPs.** Redact them first.
+
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      description: Settings → About
+      placeholder: "2026.x.x"
+    validations:
+      required: true
+
+  - type: input
+    id: integration_version
+    attributes:
+      label: BirdNET-Go integration version
+      description: Settings → Devices & Services → BirdNET-Go, or the `version` in `custom_components/birdnet_go/manifest.json`
+      placeholder: "0.2.0"
+    validations:
+      required: true
+
+  - type: input
+    id: birdnet_go_version
+    attributes:
+      label: BirdNET-Go server version
+      description: Shown on the BirdNET-Go web UI or `/api/v2/app/config`
+      placeholder: "x.y.z"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: access_mode
+    attributes:
+      label: How does Home Assistant reach BirdNET-Go?
+      options:
+        - Subnet bypass (no token; security.allowSubnetBypass enabled)
+        - Password / login
+        - Guest access
+        - Token (legacy)
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Home Assistant logs filtered to `custom_components.birdnet_go` (Settings → System → Logs). Redact secrets.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Settings → Devices & Services → BirdNET-Go → ⋮ → **Download diagnostics** (available from v1.0).
+        Attach the downloaded JSON here. Check it first and remove anything you consider private
+        (e.g. location or microphone names).
+    validations:
+      required: false
