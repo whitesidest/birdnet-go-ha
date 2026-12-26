@@ -1,6 +1,6 @@
 {
   "name": "birdnet-go-cards",
-  "version": "1.0.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "Lovelace cards for the BirdNET-Go Home Assistant integration",
   "license": "MIT",
