@@ -2287,7 +2287,7 @@ downgrades.
 
 | Option | Type | Default | |
 |---|---|---|---|
-| `stats` | list of `detections_today`, `species_today`, `new_species_today`, `detections_week`, `species_week`, `species_total` | `[detections_today, species_today, species_week, species_total]` | Tiles, in order |
+| `stats` | list of `detections_today`, `species_today`, `new_species_today`, `detections_week`, `species_week`, `species_total` | `[detections_today, species_today, new_species_today, species_total]` | Tiles, in order |
 | `show_trend` | boolean | `true` | 7-day sparkline on `detections_today` |
 
 ### 16.6 Server card

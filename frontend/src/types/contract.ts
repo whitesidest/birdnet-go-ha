@@ -653,7 +653,7 @@ export interface StatsCardConfig extends BaseCardConfig {
   type: "custom:birdnet-go-stats-card";
   /**
    * Tiles, in order. Default: `detections_today`, `species_today`,
-   * `species_week`, `species_total`.
+   * `new_species_today`, `species_total`.
    */
   stats?: StatKey[];
   /** 7-day sparkline on the `detections_today` tile. Default true. */
