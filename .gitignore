@@ -9,3 +9,6 @@ coverage.xml
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+
+# scripts/develop: Home Assistant dev instance config
+/config/

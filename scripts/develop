@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Start the mock BirdNET-Go server, then a Home Assistant dev instance that
+# loads custom_components/ from this checkout.
+#
+#   scripts/develop                  mock in open mode
+#   MODE=password scripts/develop    any mock mode: open, password, guest, private
+#
+# Other settings: MOCK_PORT (8080), VENV (<repo>/.venv313), and CONFIG
+# (<repo>/config, git-ignored). Extra arguments go to the mock server.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VENV="${VENV:-$ROOT/.venv313}"
+CONFIG="${CONFIG:-$ROOT/config}"
+MODE="${MODE:-open}"
+MOCK_PORT="${MOCK_PORT:-8080}"
+
+for tool in python hass; do
+    if [[ ! -x "$VENV/bin/$tool" ]]; then
+        echo "error: $VENV/bin/$tool not found. See 'Development' in CONTRIBUTING.md." >&2
+        exit 1
+    fi
+done
+# Home Assistant installs the frontend and friends into this venv on first start.
+export PATH="$VENV/bin:$PATH" VIRTUAL_ENV="$VENV"
+
+mkdir -p "$CONFIG"
+if [[ ! -e "$CONFIG/custom_components" ]]; then
+    ln -s "$ROOT/custom_components" "$CONFIG/custom_components"
+fi
+if [[ ! -e "$CONFIG/configuration.yaml" ]]; then
+    cat >"$CONFIG/configuration.yaml" <<'YAML'
+default_config:
+
+logger:
+  default: warning
+  logs:
+    custom_components.birdnet_go: debug
+YAML
+fi
+
+cd "$ROOT"
+"$VENV/bin/python" -m tests.mock_server --port "$MOCK_PORT" --mode "$MODE" "$@" &
+MOCK_PID=$!
+trap 'kill "$MOCK_PID" 2>/dev/null || true' EXIT
+
+# Fail early if the mock could not start (for example, the port is taken).
+sleep 1
+kill -0 "$MOCK_PID" 2>/dev/null || { echo "error: the mock server exited" >&2; exit 1; }
+
+echo "Home Assistant: http://localhost:8123"
+echo "Add the BirdNET-Go integration with host 127.0.0.1 and port $MOCK_PORT."
+"$VENV/bin/hass" -c "$CONFIG"
