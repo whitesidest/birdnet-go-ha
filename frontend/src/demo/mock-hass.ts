@@ -64,7 +64,8 @@ export function createMockHass(options: MockHassOptions = {}): HomeAssistant & {
         return buildEntries();
       case "birdnet_go/species": {
         const req = message as unknown as SpeciesRequest;
-        return buildSpecies(req.period ?? "today", req.limit);
+        const result = buildSpecies(req.period ?? "today", req.limit);
+        return scenario === "empty" ? { ...result, species: [], species_count: 0, detections: 0 } : result;
       }
       case "birdnet_go/detections": {
         const req = message as unknown as DetectionsRequest;
@@ -73,8 +74,10 @@ export function createMockHass(options: MockHassOptions = {}): HomeAssistant & {
       }
       case "birdnet_go/activity/day":
         return buildActivityDay((message as unknown as ActivityDayRequest).date);
-      case "birdnet_go/activity/range":
-        return buildActivityRange((message as unknown as ActivityRangeRequest).days ?? 7);
+      case "birdnet_go/activity/range": {
+        const req = message as unknown as ActivityRangeRequest;
+        return buildActivityRange(req.days ?? 7, undefined, req.species);
+      }
       case "birdnet_go/media/sign": {
         const req = message as unknown as MediaSignRequest;
         return {
