@@ -290,7 +290,7 @@ export class BirdnetGoActivityWeekChart extends BnElement {
     const heights = counts.map((c) => (max > 0 && c > 0 ? Math.max(2, Math.round((c / max) * PLOT_HEIGHT)) : 0));
     // With narrow columns a label is wider than its column: lift it above the neighbours.
     const labelBase = (i: number) =>
-      n > 7 ? Math.max(heights[i - 1] ?? 0, heights[i] ?? 0, heights[i + 1] ?? 0) : (heights[i] ?? 0);
+      n > 7 ? Math.max(...heights.slice(Math.max(0, i - 2), i + 3)) : (heights[i] ?? 0);
     const labelled = new Set(labelledColumns(counts));
     const stride = labelStride(n);
     const focus = this.currentFocus(n);
