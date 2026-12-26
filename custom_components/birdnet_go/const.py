@@ -55,3 +55,9 @@ SOURCE_ACTIVE_WINDOW = timedelta(minutes=30)
 # SSE reconnect backoff
 STREAM_BACKOFF_MIN = 5
 STREAM_BACKOFF_MAX = 300
+
+# Frontend (architecture.md §15.4, Appendix A)
+CONF_REGISTER_CARDS = "register_cards"
+DEFAULT_REGISTER_CARDS = True
+FRONTEND_URL_BASE = "/birdnet_go/static"
+FRONTEND_BUNDLE = "birdnet-go-cards.js"
