@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BirdNET-Go cards demo</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: var(--primary-background-color);
+        color: var(--primary-text-color);
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px 24px;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--divider-color);
+      }
+      header h1 {
+        margin: 0 auto 0 0;
+        font-size: 18px;
+        font-weight: 500;
+      }
+      label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+      }
+      select,
+      input {
+        font: inherit;
+      }
+      #cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(0, var(--demo-card-width, 420px)));
+        gap: 24px;
+        padding: 24px;
+        align-items: start;
+      }
+      .cell {
+        width: var(--demo-card-width, 420px);
+        max-width: 100%;
+      }
+      .label {
+        font-size: 12px;
+        color: var(--secondary-text-color);
+        margin: 0 0 6px 2px;
+        font-family: ui-monospace, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>BirdNET-Go cards</h1>
+      <label>Theme
+        <select id="theme">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label>State <select id="state"></select></label>
+      <label>Width
+        <input id="width" type="range" min="240" max="900" step="10" />
+        <output id="width-value"></output>
+      </label>
+    </header>
+    <main id="cards"></main>
+    <script type="module" src="/src/demo/demo.ts"></script>
+  </body>
+</html>
