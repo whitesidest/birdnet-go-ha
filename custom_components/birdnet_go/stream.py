@@ -17,12 +17,14 @@ logic so we stay compatible with both framings:
   IGNORED: these churn as the model accumulates hits and would make entities
   flap between species before anything is confirmed.
 """
+
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
+import contextlib
 import json
 import logging
-from collections.abc import Callable
 from typing import Any
 
 import aiohttp
@@ -83,10 +85,8 @@ class SSEStream:
         self._closing = True
         if self._task and not self._task.done():
             self._task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await self._task
-            except asyncio.CancelledError:
-                pass
         self._task = None
         self._set_connected(False)
 
@@ -104,7 +104,7 @@ class SSEStream:
                 backoff = STREAM_BACKOFF_MIN
             except asyncio.CancelledError:
                 raise
-            except Exception as err:  # noqa: BLE001 - never let the loop die
+            except Exception as err:
                 _LOGGER.debug("stream %s dropped: %s", self._url, err)
             finally:
                 self._set_connected(False)

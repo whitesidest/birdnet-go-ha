@@ -2,23 +2,20 @@
 BirdNET-Go's own frontend, which dispatches on an in-band ``eventType`` field
 and falls back to a duck-type check. These tests pin that behaviour.
 """
+
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components"))
-
-from birdnet_go.stream import BirdNetStream, _looks_like_detection  # noqa: E402
+from custom_components.birdnet_go.stream import BirdNetStream, _looks_like_detection
 
 
 class _Harness(BirdNetStream):
     """Bypass __init__ so we can exercise _dispatch without a session."""
 
-    def __init__(self):  # noqa: D107
+    def __init__(self):
         self.seen: list[dict] = []
         self._on_detection = self.seen.append
         self._on_state = lambda _v: None
@@ -72,7 +69,8 @@ def test_unlabelled_payload_uses_duck_typing(harness, detections_recent):
 
 def test_detection_wrapped_in_data_key(harness, detections_recent):
     harness._dispatch(
-        "detection", json.dumps({"eventType": "detection", "data": detections_recent[0]})
+        "detection",
+        json.dumps({"eventType": "detection", "data": detections_recent[0]}),
     )
     assert len(harness.seen) == 1
     assert harness.seen[0]["id"] == detections_recent[0]["id"]
@@ -115,7 +113,7 @@ class TestLiveCapturedEvents:
 
     def test_live_detection_resolves_to_display_name(self, sse_detection):
         """source.id is the rtsp_<hash>; displayName is what we key on."""
-        from birdnet_go.coordinator import BirdNetCoordinator
+        from custom_components.birdnet_go.coordinator import BirdNetCoordinator
 
         class Stub:
             pass

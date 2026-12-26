@@ -4,11 +4,12 @@ Detections arrive by SSE (push) and are folded into per-source state
 immediately; the polled half only refreshes aggregate counters and server
 diagnostics, so ``DEFAULT_SCAN_INTERVAL`` can stay lazy.
 """
+
 from __future__ import annotations
 
+from datetime import datetime
 import logging
 import re
-from datetime import datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -28,7 +29,9 @@ def slugify_source(name: str) -> str:
     sourceID, because that hash is derived from the stream URL — re-addressing a
     camera would otherwise orphan every entity on that source.
     """
-    return re.sub(r"[^a-z0-9]+", "_", (name or "").strip().lower()).strip("_") or "unknown"
+    return (
+        re.sub(r"[^a-z0-9]+", "_", (name or "").strip().lower()).strip("_") or "unknown"
+    )
 
 
 def parse_uptime(value: Any) -> float | None:
@@ -43,10 +46,17 @@ def parse_uptime(value: Any) -> float | None:
             num = float(amount)
         except ValueError:
             continue
-        total += num * {
-            "h": 3600, "m": 60, "s": 1,
-            "ms": 1e-3, "us": 1e-6, "ns": 1e-9,
-        }[unit]
+        total += (
+            num
+            * {
+                "h": 3600,
+                "m": 60,
+                "s": 1,
+                "ms": 1e-3,
+                "us": 1e-6,
+                "ns": 1e-9,
+            }[unit]
+        )
     return total or None
 
 
@@ -114,9 +124,7 @@ class BirdNetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         detections_today = sum(int(s.get("count") or 0) for s in daily)
         species_today = len([s for s in daily if (s.get("count") or 0) > 0])
-        new_today = [
-            s for s in daily if s.get("days_since_first_seen") == 0
-        ]
+        new_today = [s for s in daily if s.get("days_since_first_seen") == 0]
 
         week_list = self._species_week_list(summary)
 
@@ -178,8 +186,6 @@ class BirdNetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return datetime.fromisoformat(str(value)).timestamp()
         except (TypeError, ValueError):
             return None
-
-
 
     # --- audio levels ----------------------------------------------------
 
@@ -274,7 +280,8 @@ class BirdNetCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.last_detection[key] = detection
         self.last_detection_any = detection
         self.sources.setdefault(
-            key, {"name": self._display_name(detection, key), "url": None, "enabled": True}
+            key,
+            {"name": self._display_name(detection, key), "url": None, "enabled": True},
         )
         return key
 

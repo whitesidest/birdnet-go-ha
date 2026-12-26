@@ -1,4 +1,5 @@
 """Constants for the BirdNET-Go integration."""
+
 from __future__ import annotations
 
 from datetime import timedelta

@@ -1,6 +1,8 @@
 """The BirdNET-Go integration."""
+
 from __future__ import annotations
 
+from datetime import timedelta
 import logging
 from typing import Any
 
@@ -9,9 +11,6 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-
-from datetime import timedelta
-
 from homeassistant.helpers.event import async_track_time_interval
 
 from .api import BirdNetClient
@@ -102,7 +101,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     @callback
     def _handle_stream_state(connected: bool) -> None:
         coordinator.stream_connected = connected
-        async_dispatcher_send(hass, f"{SIGNAL_STREAM_STATE}_{entry.entry_id}", connected)
+        async_dispatcher_send(
+            hass, f"{SIGNAL_STREAM_STATE}_{entry.entry_id}", connected
+        )
 
     stream = BirdNetStream(
         session,

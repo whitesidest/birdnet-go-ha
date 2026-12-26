@@ -1,9 +1,9 @@
 """Sensor platform for BirdNET-Go."""
+
 from __future__ import annotations
 
-import logging
-from collections.abc import Callable
 from datetime import datetime
+import logging
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -12,7 +12,12 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfInformation, UnitOfTime
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfInformation,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -34,7 +39,9 @@ def _iso(value: Any) -> datetime | None:
         return None
     if parsed is None:
         return None
-    return dt_util.as_utc(parsed) if parsed.tzinfo else parsed.replace(tzinfo=dt_util.UTC)
+    return (
+        dt_util.as_utc(parsed) if parsed.tzinfo else parsed.replace(tzinfo=dt_util.UTC)
+    )
 
 
 # --- hub sensors ---------------------------------------------------------
@@ -92,7 +99,8 @@ HUB_SENSORS: list[dict[str, Any]] = [
         "state_class": SensorStateClass.MEASUREMENT,
         "entity_category": EntityCategory.DIAGNOSTIC,
         "value": lambda d: round(
-            float(((d.get("health") or {}).get("system") or {}).get("cpu_usage") or 0), 1
+            float(((d.get("health") or {}).get("system") or {}).get("cpu_usage") or 0),
+            1,
         ),
     },
     {
@@ -122,7 +130,8 @@ HUB_SENSORS: list[dict[str, Any]] = [
         "value": lambda d: round(
             float(
                 (
-                    ((d.get("health") or {}).get("system") or {}).get("disk_space") or {}
+                    ((d.get("health") or {}).get("system") or {}).get("disk_space")
+                    or {}
                 ).get("free_gb")
                 or 0
             ),
@@ -137,8 +146,14 @@ HUB_SENSORS: list[dict[str, Any]] = [
         "icon": "mdi:clock-outline",
         "entity_category": EntityCategory.DIAGNOSTIC,
         "value": lambda d: (
-            round(v) if (v := parse_uptime((d.get("health") or {}).get("uptime_seconds")
-                                          or (d.get("health") or {}).get("uptime"))) else None
+            round(v)
+            if (
+                v := parse_uptime(
+                    (d.get("health") or {}).get("uptime_seconds")
+                    or (d.get("health") or {}).get("uptime")
+                )
+            )
+            else None
         ),
     },
     {
@@ -180,10 +195,14 @@ async def async_setup_entry(
                 continue
             known.add(key)
             built.append(BirdNetSourceSpeciesSensor(coordinator, entry.entry_id, key))
-            built.append(BirdNetSourceConfidenceSensor(coordinator, entry.entry_id, key))
+            built.append(
+                BirdNetSourceConfidenceSensor(coordinator, entry.entry_id, key)
+            )
             built.append(BirdNetSourceLastHeardSensor(coordinator, entry.entry_id, key))
             if audio_enabled:
-                built.append(BirdNetSourceSoundLevelSensor(coordinator, entry.entry_id, key))
+                built.append(
+                    BirdNetSourceSoundLevelSensor(coordinator, entry.entry_id, key)
+                )
         return built
 
     entities.extend(_source_entities(list(coordinator.sources)))
@@ -197,7 +216,9 @@ async def async_setup_entry(
             async_add_entities(new)
 
     entry.async_on_unload(
-        async_dispatcher_connect(hass, f"{SIGNAL_DETECTION}_{entry.entry_id}", _discover)
+        async_dispatcher_connect(
+            hass, f"{SIGNAL_DETECTION}_{entry.entry_id}", _discover
+        )
     )
     entry.async_on_unload(coordinator.async_add_listener(_discover))
 
@@ -351,7 +372,9 @@ class BirdNetSourceLastHeardSensor(_SourceSensorBase):
         return _iso(det.get("timestamp")) if det else None
 
 
-def _detection_attrs(det: dict[str, Any], coordinator: BirdNetCoordinator) -> dict[str, Any]:
+def _detection_attrs(
+    det: dict[str, Any], coordinator: BirdNetCoordinator
+) -> dict[str, Any]:
     """Attribute payload shared by the species sensors."""
     try:
         confidence = round(float(det.get("confidence") or 0) * 100, 1)

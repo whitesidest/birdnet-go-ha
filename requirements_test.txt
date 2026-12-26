@@ -1,0 +1,8 @@
+# Test and lint dependencies for the minimum supported Home Assistant.
+# pytest-homeassistant-custom-component pins Home Assistant itself
+# (0.13.215 -> homeassistant 2025.2.5) and needs Python 3.13. Bump it only
+# together with the minimum version in hacs.json. CI separately tests the
+# latest release.
+pytest-homeassistant-custom-component==0.13.215
+ruff==0.17.8
+mypy==2.5.0

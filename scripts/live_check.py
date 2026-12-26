@@ -7,19 +7,19 @@ Not part of the pytest suite (it needs a live BirdNET-Go). Run manually:
 
 e.g. python scripts/live_check.py birdnet.local 8080 60
 """
+
 from __future__ import annotations
 
 import asyncio
-import sys
 from pathlib import Path
+import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components"))
 
-import aiohttp  # noqa: E402
-
-from birdnet_go.api import BirdNetClient  # noqa: E402
-from birdnet_go.coordinator import parse_uptime, slugify_source  # noqa: E402
-from birdnet_go.stream import BirdNetStream  # noqa: E402
+import aiohttp
+from birdnet_go.api import BirdNetClient
+from birdnet_go.coordinator import parse_uptime, slugify_source
+from birdnet_go.stream import BirdNetStream
 
 
 async def main() -> int:
@@ -38,7 +38,9 @@ async def main() -> int:
         health = await client.health()
         print(f"  health.status      : {health.get('status')}")
         print(f"  version            : {health.get('version')}")
-        print(f"  uptime parsed      : {parse_uptime(health.get('uptime_seconds')):.0f}s")
+        print(
+            f"  uptime parsed      : {parse_uptime(health.get('uptime_seconds')):.0f}s"
+        )
 
         realtime = await client.realtime_settings()
         streams = (realtime.get("rtsp") or {}).get("streams") or []
@@ -63,8 +65,11 @@ async def main() -> int:
         got: list[dict] = []
         states: list[bool] = []
         stream = BirdNetStream(
-            session, base, {"Accept": "application/json"},
-            on_detection=got.append, on_state=states.append,
+            session,
+            base,
+            {"Accept": "application/json"},
+            on_detection=got.append,
+            on_state=states.append,
         )
         stream.start()
         await asyncio.sleep(listen_s)
@@ -79,7 +84,9 @@ async def main() -> int:
         if not got:
             print("    (none in window — normal; birds are sporadic)")
 
-        ok = health.get("status") == "healthy" and bool(streams) and states[:1] == [True]
+        ok = (
+            health.get("status") == "healthy" and bool(streams) and states[:1] == [True]
+        )
         print(f"\nRESULT: {'PASS' if ok else 'FAIL'}")
         return 0 if ok else 1
 

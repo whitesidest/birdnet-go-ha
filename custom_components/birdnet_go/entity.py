@@ -1,4 +1,5 @@
 """Base entities for the BirdNET-Go integration."""
+
 from __future__ import annotations
 
 from typing import Any

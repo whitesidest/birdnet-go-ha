@@ -1,4 +1,5 @@
 """Binary sensor platform for BirdNET-Go."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -48,7 +49,9 @@ async def async_setup_entry(
             known.add(key)
             built.append(BirdNetSourceActiveSensor(coordinator, entry.entry_id, key))
             if audio_enabled:
-                built.append(BirdNetSourceClippingSensor(coordinator, entry.entry_id, key))
+                built.append(
+                    BirdNetSourceClippingSensor(coordinator, entry.entry_id, key)
+                )
         return built
 
     entities.extend(_source_entities(list(coordinator.sources)))
@@ -60,7 +63,9 @@ async def async_setup_entry(
             async_add_entities(new)
 
     entry.async_on_unload(
-        async_dispatcher_connect(hass, f"{SIGNAL_DETECTION}_{entry.entry_id}", _discover)
+        async_dispatcher_connect(
+            hass, f"{SIGNAL_DETECTION}_{entry.entry_id}", _discover
+        )
     )
     entry.async_on_unload(coordinator.async_add_listener(_discover))
 

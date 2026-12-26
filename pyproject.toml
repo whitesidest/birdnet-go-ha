@@ -1,0 +1,83 @@
+# Tooling configuration only. This is a HACS integration, not an installable package.
+# Minimum Home Assistant is set in hacs.json (2025.2, the first release requiring
+# Python 3.13); keep the Python targets below in step with it.
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+extend-exclude = ["frontend"]
+
+[tool.ruff.lint]
+select = [
+    "ASYNC", # flake8-async
+    "B",     # flake8-bugbear
+    "C4",    # flake8-comprehensions
+    "E",     # pycodestyle errors
+    "F",     # pyflakes
+    "I",     # isort
+    "PIE",   # flake8-pie
+    "PT",    # flake8-pytest-style
+    "RUF",   # ruff-specific
+    "SIM",   # flake8-simplify
+    "UP",    # pyupgrade
+    "W",     # pycodestyle warnings
+]
+ignore = [
+    "E501", # the formatter owns line length; leftovers are long strings
+]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components", "tests"]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["custom_components/birdnet_go"]
+# Home Assistant is fully typed, but the integration is not yet: stay lenient
+# here and hold only the HA-independent API client to strict rules.
+check_untyped_defs = true
+show_error_codes = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+# The per-module equivalent of --strict (`strict = true` is global-only).
+# The pattern covers both the current api.py and a future api/ package.
+[[tool.mypy.overrides]]
+module = ["custom_components.birdnet_go.api.*"]
+check_untyped_defs = true
+disallow_any_generics = true
+disallow_incomplete_defs = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_untyped_defs = true
+extra_checks = true
+no_implicit_reexport = true
+strict_equality = true
+warn_return_any = true
+warn_unused_ignores = true
+
+# Pre-v1.0 modules with known type errors. Delete each entry when the module is
+# rewritten; do not add new ones.
+[[tool.mypy.overrides]]
+module = [
+    "custom_components.birdnet_go",
+    "custom_components.birdnet_go.api",
+    "custom_components.birdnet_go.stream",
+]
+disable_error_code = ["arg-type", "no-any-return"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["custom_components/birdnet_go"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
