@@ -560,12 +560,24 @@ async def test_reconfigure_prefills(
     suggested = {
         str(key): key.description["suggested_value"]
         for key in result["data_schema"].schema
+        if key.description
     }
-    assert suggested == {
-        CONF_URL: mock_birdnet.url,
-        CONF_VERIFY_SSL: True,
-        CONF_PASSWORD: mock_birdnet.password,
-    }
+    # The stored password is never sent to the browser.
+    assert suggested == {CONF_URL: mock_birdnet.url, CONF_VERIFY_SSL: True}
+    assert "remove_password" in result["data_schema"].schema
+
+
+@pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)
+async def test_reconfigure_blank_password_keeps_the_stored_one(
+    hass: HomeAssistant, mock_birdnet: MockBirdNet, mock_setup_entry: AsyncMock
+) -> None:
+    entry = _entry(hass, mock_birdnet, **{CONF_PASSWORD: mock_birdnet.password})
+    result = await _reconfigure(
+        hass, entry, **{CONF_URL: mock_birdnet.url, CONF_VERIFY_SSL: False}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_PASSWORD] == mock_birdnet.password
+    assert entry.data[CONF_VERIFY_SSL] is False
 
 
 @pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)
@@ -603,7 +615,7 @@ async def test_reconfigure_clears_password(
 ) -> None:
     entry = _entry(hass, mock_birdnet, **{CONF_PASSWORD: "unused"})
     result = await _reconfigure(
-        hass, entry, **{CONF_URL: mock_birdnet.url, CONF_PASSWORD: ""}
+        hass, entry, **{CONF_URL: mock_birdnet.url, "remove_password": True}
     )
 
     assert result["reason"] == "reconfigure_successful"
@@ -645,7 +657,9 @@ async def test_reconfigure_needs_password(
     hass: HomeAssistant, mock_birdnet: MockBirdNet
 ) -> None:
     entry = _entry(hass, mock_birdnet, **{CONF_PASSWORD: mock_birdnet.password})
-    result = await _reconfigure(hass, entry, **{CONF_URL: mock_birdnet.url})
+    result = await _reconfigure(
+        hass, entry, **{CONF_URL: mock_birdnet.url, "remove_password": True}
+    )
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_auth"}

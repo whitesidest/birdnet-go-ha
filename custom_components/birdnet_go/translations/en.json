@@ -39,12 +39,14 @@
         "data": {
           "url": "Server URL",
           "verify_ssl": "Verify SSL certificate",
-          "password": "Password"
+          "password": "New password",
+          "remove_password": "Remove the stored password"
         },
         "data_description": {
           "url": "Address of the BirdNET-Go web interface, including the port and any base path it is served under. Without a scheme, plain HTTP on port 8080 is assumed.",
           "verify_ssl": "Turn off only for an HTTPS server with a self-signed certificate.",
-          "password": "Leave empty to connect without a password (open servers, or limited guest access)."
+          "password": "Leave empty to keep the current setting.",
+          "remove_password": "Connect without a password from now on (open servers, or limited guest access). Ignored if you enter a new password."
         }
       }
     },

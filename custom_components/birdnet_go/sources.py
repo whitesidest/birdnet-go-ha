@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from .api import AudioLevelSample, AudioSource, SourceCount, SourceInfo
 from .const import (
@@ -155,7 +156,7 @@ class SourceRegistry:
         """An entry from v0.2.0 has no store: its source devices give the keys."""
         prefix = f"{self.entry.entry_id}_"
         registry = dr.async_get(self.hass)
-        today = date.today()
+        today = dt_util.now().date()
         for device in dr.async_entries_for_config_entry(registry, self.entry.entry_id):
             for domain, ident in device.identifiers:
                 if domain != DOMAIN or not ident.startswith(prefix):
@@ -254,7 +255,7 @@ class SourceRegistry:
         """Sources in an audio-level frame are present (§6.5)."""
         if self._guest:
             return
-        today = date.today()
+        today = dt_util.now().date()
         for sample in samples:
             source = self._observe(sample.registry_id, sample.name, None)
             if source is not None:
@@ -265,7 +266,7 @@ class SourceRegistry:
         """A successful source listing: presence, discovery and stale cleanup."""
         if self._guest:
             return
-        today = date.today()
+        today = dt_util.now().date()
         listing = list(self._ordered_listing(listing))
         listed_ids = {item.registry_id for item in listing}
         seen: set[str] = set()

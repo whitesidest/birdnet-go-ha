@@ -143,6 +143,13 @@ class MockState:
 
     def _load(self) -> None:
         analytics = load_fixture("analytics_sources")["sources"]
+        analytics_week = load_fixture("analytics_sources_week")["sources"]
+        # A name can have several analytics ids (the source was re-added over the
+        # years). New detections belong to the current one, which is the one
+        # with recent data, so that dated and all-time counts move together.
+        analytics_ids: dict[str, str] = {}
+        for row in (*analytics_week, *analytics):
+            analytics_ids.setdefault(row["name"], row["id"])
         streams = load_fixture("settings_realtime")["rtsp"]["streams"]
         urls = {s["name"]: s["url"] for s in streams}
         self.sources = [
@@ -151,7 +158,7 @@ class MockState:
                 name=s["name"],
                 url=urls[s["name"]],
                 type=s["type"],
-                analytics_id=next(a["id"] for a in analytics if a["name"] == s["name"]),
+                analytics_id=analytics_ids[s["name"]],
             )
             for s in load_fixture("streams_sources")["sources"]
         ]
@@ -206,7 +213,7 @@ class MockState:
                 ).replace(tzinfo=newest.tzinfo)
                 row[key] = (captured + self.shift).astimezone().strftime("%H:%M:%S")
         self.analytics_sources = analytics
-        self.analytics_sources_week = load_fixture("analytics_sources_week")["sources"]
+        self.analytics_sources_week = analytics_week
         if self.config.sound_card:
             for rows in (self.analytics_sources, self.analytics_sources_week):
                 rows.append(

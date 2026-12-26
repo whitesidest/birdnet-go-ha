@@ -8,7 +8,8 @@ Every response is validated against a schema that mirrors
 from __future__ import annotations
 
 import asyncio
-from datetime import date, datetime, timedelta
+from dataclasses import replace
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntryState
@@ -22,6 +23,7 @@ from pytest_homeassistant_custom_component.common import (
 import voluptuous as vol
 
 from custom_components.birdnet_go.const import CONF_MIN_CONFIDENCE, DOMAIN
+from custom_components.birdnet_go.websocket_api import server_tz
 from tests.mock_server.server import MockBirdNet
 
 # --- contract schemas ------------------------------------------------------------
@@ -1003,3 +1005,30 @@ async def test_subscribe_schema(
         await _error(client, type="birdnet_go/subscribe", sections=["x"])
         == "invalid_format"
     )
+
+
+@pytest.mark.parametrize(
+    ("home", "offset", "summer"),
+    [
+        # Same place as the server: July is on summer time.
+        ("America/Los_Angeles", -8, "-07:00"),
+        # Elsewhere: all that is known is the server's offset.
+        ("UTC", -8, "-08:00"),
+    ],
+)
+async def test_past_dates_follow_daylight_saving(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    home: str,
+    offset: int,
+    summer: str,
+) -> None:
+    await hass.config.async_set_time_zone(home)
+    coordinator = init_integration.runtime_data.coordinator
+    stamp = datetime(2026, 12, 26, 12, tzinfo=timezone(timedelta(hours=offset)))
+    coordinator.data = replace(
+        coordinator.data, health=replace(coordinator.data.health, timestamp=stamp)
+    )
+    zone = server_tz(coordinator)
+    assert datetime(2026, 7, 1, 6, tzinfo=zone).isoformat().endswith(summer)
+    assert datetime(2026, 12, 1, 6, tzinfo=zone).isoformat().endswith("-08:00")

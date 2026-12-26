@@ -67,6 +67,13 @@ before upgrading from 0.2.0.**
 
 - New-species events never fired.
 - "Species this week" reported all-time counts.
+- Long audio clips are no longer cut off after 30 seconds, and slow listeners no
+  longer hold up photos and spectrograms.
+- Reconfigure no longer sends the stored password to the browser: leave the
+  field empty to keep it, or tick "Remove the stored password".
+- Times on past dates are right across daylight saving changes.
+- Reauthentication and reconfiguration load the integration once instead of
+  twice.
 
 ## [0.2.0] - 2026-09-01
 

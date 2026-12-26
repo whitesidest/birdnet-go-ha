@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import OrderedDict
+from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 import logging
 import re
@@ -34,6 +35,7 @@ from .api.errors import (
     BirdNetGoError,
     BirdNetGoNotFoundError,
     BirdNetGoNotReadyError,
+    BirdNetGoRangeError,
     BirdNetGoRateLimitError,
     BirdNetGoTimeoutError,
 )
@@ -274,6 +276,10 @@ def _retry_after(err: BirdNetGoNotReadyError | BirdNetGoRateLimitError) -> str:
 def _upstream_error(err: BirdNetGoError) -> web.Response:
     if isinstance(err, BirdNetGoNotFoundError):
         return _error(404)
+    if isinstance(err, BirdNetGoRangeError):
+        # The player's mistake, not a broken server: let it see the file's size.
+        headers = {"Content-Range": err.content_range} if err.content_range else None
+        return _error(416, headers=headers)
     if isinstance(err, BirdNetGoNotReadyError | BirdNetGoRateLimitError):
         return _error(503, headers={"Retry-After": _retry_after(err)})
     if isinstance(err, BirdNetGoTimeoutError):
@@ -413,10 +419,13 @@ class MediaProxyView(HomeAssistantView):
         """Stream the body through, forwarding ``Range`` for audio."""
         client = entry.runtime_data.client
         range_header = request.headers.get("Range") if kind is MediaKind.AUDIO else None
-        async with (
-            semaphore,
-            client.media(kind, ident, range_header=range_header) as upstream,
-        ):
+        async with AsyncExitStack() as stack:
+            # The slot covers the wait for upstream's headers only: a slow
+            # listener must not keep others (and every image) waiting.
+            async with semaphore:
+                upstream = await stack.enter_async_context(
+                    client.media(kind, ident, range_header=range_header)
+                )
             return await self._relay(request, kind, upstream)
 
     async def _relay(

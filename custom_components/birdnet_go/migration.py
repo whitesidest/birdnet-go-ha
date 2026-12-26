@@ -10,7 +10,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .config_flow import TITLE, InvalidURL, normalize_url
+from .config_flow import TITLE, InvalidURL, normalize_url, unique_id_from_url
 from .const import (
     CONF_MIN_CONFIDENCE,
     CONF_URL,
@@ -50,8 +50,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     _LOGGER.debug("Migrating entry %s from version %s", entry.entry_id, entry.version)
     old = dict(entry.data)
+    url = _v1_url(old)
     data = {
-        CONF_URL: _v1_url(old),
+        CONF_URL: url,
         CONF_VERIFY_SSL: bool(old.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)),
     }  # the token is dropped: it is never sent again
     options = dict(entry.options)
@@ -62,8 +63,27 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if len(hass.config_entries.async_entries(DOMAIN, include_ignore=False)) == 1:
         title = TITLE
 
+    # v0.x stored "host:port" as typed, so a mixed-case host would not be
+    # recognised as the same server by the new flow. Use today's form, unless
+    # another entry already has it.
+    unique_id = entry.unique_id
+    try:
+        wanted = unique_id_from_url(normalize_url(url))
+    except InvalidURL:
+        pass
+    else:
+        other = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, wanted)
+        if other is None:
+            unique_id = wanted
+
     hass.config_entries.async_update_entry(
-        entry, data=data, options=options, title=title, version=2, minor_version=1
+        entry,
+        data=data,
+        options=options,
+        title=title,
+        unique_id=unique_id,
+        version=2,
+        minor_version=1,
     )
 
     # "started" replaces the v0.2.0 uptime sensor (architecture.md §9.2).

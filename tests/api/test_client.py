@@ -6,8 +6,10 @@ import asyncio
 from collections.abc import AsyncIterator, Callable
 from datetime import date, timedelta
 from typing import Any
+from unittest.mock import patch
 
 import aiohttp
+from aiohttp import web
 import pytest
 
 from custom_components.birdnet_go.api import (
@@ -608,3 +610,23 @@ async def test_audio_stream_reconnects(
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+
+
+async def test_audio_longer_than_the_media_timeout_is_not_cut_off(
+    stub_server, http_session: aiohttp.ClientSession
+) -> None:
+    async def clip(request: web.Request) -> web.StreamResponse:
+        response = web.StreamResponse(headers={"Content-Type": "audio/wav"})
+        await response.prepare(request)
+        for _ in range(6):
+            await response.write(b"x")
+            await asyncio.sleep(0.1)
+        return response
+
+    app = web.Application()
+    app.router.add_get("/api/v2/media/audio", clip)
+    client = BirdNetGoClient(http_session, await stub_server(app))
+    with patch("custom_components.birdnet_go.api.client.MEDIA_TIMEOUT", 0.4):
+        async with client.media(MediaKind.AUDIO, 1) as response:
+            body = b"".join([chunk async for chunk in response.iter_chunks()])
+    assert body == b"x" * 6

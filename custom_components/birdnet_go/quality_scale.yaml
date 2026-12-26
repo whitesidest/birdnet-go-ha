@@ -58,8 +58,8 @@ rules:
   parallel-updates: done
   reauthentication-flow: done
   test-coverage:
-    status: todo
-    comment: Some modules are still below 95% (issue 12).
+    status: done
+    comment: Every module is at 95% or more; CI fails below 90% overall.
 
   # Gold
   devices: done
@@ -113,5 +113,5 @@ rules:
     comment: The bundled client is asyncio only.
   inject-websession: done
   strict-typing:
-    status: todo
-    comment: mypy is strict for api/ only.
+    status: done
+    comment: mypy runs in strict mode on the whole integration.

@@ -710,6 +710,7 @@ BirdNetGoError
 │   └── BirdNetGoAuthUnsupportedError the server offers OAuth only
 ├── BirdNetGoRateLimitError           429; .retry_after: float | None
 ├── BirdNetGoResponseError            any other 4xx/5xx; .status: int
+│   ├── BirdNetGoRangeError           416; .content_range: str | None
 │   ├── BirdNetGoNotFoundError        404
 │   └── BirdNetGoNotReadyError        503; .retry_after: float | None
 └── BirdNetGoParseError               top-level body has the wrong shape
@@ -1058,7 +1059,8 @@ form error `invalid_url`.
 | `token` | dropped; it is never sent again |
 | `min_confidence` (if it was stored in `data`) | moved to `options` unless already there |
 
-`options` are kept. `unique_id` is kept. The entry title is set to
+`options` are kept. `unique_id` is rewritten in the current form (lower-case
+host) unless another entry already has that id. The entry title is set to
 `BirdNET-Go` when this is the only BirdNET-Go entry, so the hub device keeps
 its v0.2.0 name once devices are named after the entry title.
 
@@ -1103,12 +1105,15 @@ The entry title is `BirdNET-Go` for the first entry and
 `reauth_confirm` validates the password with `async_connect()` and uses
 `async_update_reload_and_abort`. `reconfigure` validates the same way; if the
 unique id changes and belongs to another entry it aborts with
-`already_configured`, otherwise it updates the unique id with the data. An
-empty password in `reconfigure` removes the stored one.
+`already_configured`, otherwise it updates the unique id with the data. The
+stored password is never put into the form: an empty field keeps it, and the
+`remove_password` checkbox (shown when one is stored) removes it.
 
 ### 8.4 Reloads
 
-Options changes and reconfigure reload the entry. Runtime access-mode changes
+Options and title changes reload the entry through the update listener.
+Reauth and reconfigure reload it themselves, so the listener ignores changes of
+the connection data. Runtime access-mode changes
 reload the entry ([§3.3](#33-staying-signed-in)). Nothing else does.
 
 ### 8.5 Options
@@ -1875,7 +1880,9 @@ A process-wide LRU in `http.py` for `species` and `spectrogram` bodies:
   1 h;
 - only `200` responses are cached;
 - concurrent requests for the same key share one upstream fetch, and at most
-  `MEDIA_CONCURRENCY` (4) upstream media requests run per entry;
+  `MEDIA_CONCURRENCY` (4) upstream media requests run per entry. A streamed
+  response gives up its slot once the upstream headers arrive, and audio has no
+  total timeout (only a stall ends it), so slow listeners block nothing;
 - entries are dropped when their config entry unloads.
 
 The cache serves the proxy view only. Image entities fetch through the
@@ -3276,7 +3283,7 @@ where the rest of the integration wants them.
 
 | Section | Keys |
 |---|---|
-| `config.step` | `user` (`url`, `verify_ssl`), `credentials` (`password`), `reauth_confirm` (`password`), `reconfigure` (`url`, `verify_ssl`, `password`); each with `title`, `description`, `data`, `data_description` |
+| `config.step` | `user` (`url`, `verify_ssl`), `credentials` (`password`), `reauth_confirm` (`password`), `reconfigure` (`url`, `verify_ssl`, `password`, `remove_password`); each with `title`, `description`, `data`, `data_description` |
 | `config.error` | `invalid_url`, `cannot_connect`, `timeout`, `ssl_error`, `not_birdnet_go`, `invalid_auth`, `rate_limited`, `unknown` |
 | `config.abort` | `already_configured`, `oauth_only`, `reauth_successful`, `reconfigure_successful` |
 | `options.step.init` | `excluded_sources`, `min_confidence`, `audio_level_interval`, `register_cards`, with `data_description` |

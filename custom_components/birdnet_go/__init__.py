@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Coroutine
 import logging
+from typing import Any
 
 import aiohttp
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
@@ -90,9 +92,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: BirdNetGoConfigEntry) ->
         raise
 
     entry.runtime_data = BirdNetGoRuntime(client, coordinator, registry)
-    registry.async_sync_devices()
-
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    try:
+        registry.async_sync_devices()
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    except Exception:
+        await registry.async_flush()
+        await client.async_close()
+        raise
 
     coordinator.async_start_streams()
 
@@ -100,12 +106,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: BirdNetGoConfigEntry) ->
     await frontend.async_register(hass, entry)
 
     repairs.async_update_issues(hass, entry)
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+    entry.async_on_unload(entry.add_update_listener(_reload_on_change(entry)))
     return True
 
 
-async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
+def _reload_on_change(
+    entry: ConfigEntry,
+) -> Callable[[HomeAssistant, ConfigEntry], Coroutine[Any, Any, None]]:
+    """An update listener that reloads for new options or a new title.
+
+    Changes of the connection data are left to the flows that make them
+    (reauth, reconfigure): they reload themselves, so reloading here as well
+    would set the entry up twice.
+    """
+    loaded_with = (dict(entry.options), entry.title)
+
+    async def listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        if (dict(entry.options), entry.title) != loaded_with:
+            await hass.config_entries.async_reload(entry.entry_id)
+
+    return listener
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: BirdNetGoConfigEntry) -> bool:
@@ -131,6 +151,9 @@ async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: BirdNetGoConfigEntry, device: dr.DeviceEntry
 ) -> bool:
     """Allow removing the device of a source that is not present (§6.5)."""
+    if entry.state is not ConfigEntryState.LOADED:
+        # Without the running registry there is no telling what is present.
+        return False
     prefix = f"{entry.entry_id}_"
     registry = entry.runtime_data.sources
     for domain, ident in device.identifiers:

@@ -3,21 +3,27 @@
 from __future__ import annotations
 
 import asyncio
+from unittest.mock import patch
 
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.birdnet_go.api import AccessMode
+from custom_components.birdnet_go import async_remove_config_entry_device
+from custom_components.birdnet_go.api import AccessMode, BirdNetGoClient
 from custom_components.birdnet_go.const import (
     CONF_AUDIO_LEVEL_INTERVAL,
     CONF_EXCLUDED_SOURCES,
+    CONF_PASSWORD,
+    CONF_URL,
     DOMAIN,
 )
 from custom_components.birdnet_go.runtime import BirdNetGoRuntime
+from custom_components.birdnet_go.sources import SourceRegistry
 from tests.conftest import find_device
 from tests.mock_server.server import MockBirdNet
 
@@ -229,3 +235,64 @@ async def test_remove_device_only_when_absent(
     entry.runtime_data.sources.get("deck").present = False
     assert await async_remove_config_entry_device(hass, entry, deck)
     assert "deck" not in entry.runtime_data.sources
+
+
+async def test_remove_device_while_not_loaded_is_refused(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    device = next(
+        d
+        for d in dr.async_entries_for_config_entry(
+            dr.async_get(hass), init_integration.entry_id
+        )
+    )
+    assert await hass.config_entries.async_unload(init_integration.entry_id)
+    assert not await async_remove_config_entry_device(hass, init_integration, device)
+
+
+@pytest.mark.parametrize("mock_birdnet", ["password"], indirect=True)
+@pytest.mark.parametrize("step", ["reauth", "reconfigure"])
+async def test_flows_on_a_loaded_entry_set_up_once(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_birdnet: MockBirdNet,
+    step: str,
+) -> None:
+    entry = init_integration
+    mock_birdnet.config.password = "rotated"
+    with patch("custom_components.birdnet_go.frontend.async_register") as set_up:
+        if step == "reauth":
+            result = await entry.start_reauth_flow(hass)
+            user_input = {CONF_PASSWORD: "rotated"}
+        else:
+            result = await entry.start_reconfigure_flow(hass)
+            user_input = {CONF_URL: mock_birdnet.url, CONF_PASSWORD: "rotated"}
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], user_input
+        )
+        await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert entry.data[CONF_PASSWORD] == "rotated"
+    assert entry.state is ConfigEntryState.LOADED
+    assert set_up.call_count == 1
+
+
+async def test_renaming_the_entry_reloads(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    before = init_integration.runtime_data
+    hass.config_entries.async_update_entry(init_integration, title="Cabin")
+    await hass.async_block_till_done()
+    assert init_integration.runtime_data is not before
+
+
+async def test_failure_after_first_refresh_signs_out(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    mock_config_entry.add_to_hass(hass)
+    with (
+        patch.object(SourceRegistry, "async_sync_devices", side_effect=ValueError),
+        patch.object(BirdNetGoClient, "async_close") as close,
+    ):
+        assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    close.assert_awaited()
