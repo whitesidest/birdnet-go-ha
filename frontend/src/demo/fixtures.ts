@@ -37,6 +37,8 @@ interface SpeciesSeed {
   firstSeenDaysAgo: number;
   weekCount: number;
   allCount: number;
+  /** Days since last heard, for species not heard today. Default: 20 minutes ago. */
+  lastHeardDaysAgo?: number;
 }
 
 const h = (pairs: Record<number, number>): number[] =>
@@ -52,6 +54,27 @@ export const SPECIES_SEEDS: SpeciesSeed[] = [
   { scientific: "Sayornis nigricans", common: "Black Phoebe", code: "blkpho", count: 7, maxConfidence: 0.94, hourly: h({ 7: 5, 8: 2 }), firstSeenDaysAgo: 163, weekCount: 96, allCount: 4210 },
   { scientific: "Melospiza melodia", common: "Song Sparrow", code: "sonspa", count: 5, maxConfidence: 0.84, hourly: h({ 7: 1, 8: 2, 9: 2 }), firstSeenDaysAgo: 3, weekCount: 18, allCount: 18 },
   { scientific: "Myiarchus cinerascens", common: "Ash-throated Flycatcher", code: "astfly", count: 5, maxConfidence: 0.99, hourly: h({ 1: 1, 2: 2, 8: 2 }), firstSeenDaysAgo: 0, weekCount: 5, allCount: 5 },
+];
+
+/**
+ * Species heard this week but not today, so the week has the 21 species of
+ * `summary.species_week` (tests/fixtures/v2 species_summary_*, filled out with
+ * other local species). Week counts add up to `summary.detections_week`.
+ */
+export const WEEK_ONLY_SEEDS: SpeciesSeed[] = [
+  { scientific: "Corvus corax", common: "Common Raven", code: "comrav", count: 0, maxConfidence: 0.97, hourly: h({}), firstSeenDaysAgo: 160, weekCount: 40, allCount: 4004, lastHeardDaysAgo: 1 },
+  { scientific: "Myadestes townsendi", common: "Townsend's Solitaire", code: "towsol", count: 0, maxConfidence: 0.93, hourly: h({}), firstSeenDaysAgo: 4, weekCount: 30, allCount: 38, lastHeardDaysAgo: 1 },
+  { scientific: "Columba livia", common: "Rock Pigeon", code: "rocpig", count: 0, maxConfidence: 0.96, hourly: h({}), firstSeenDaysAgo: 158, weekCount: 18, allCount: 5069, lastHeardDaysAgo: 2 },
+  { scientific: "Zenaida macroura", common: "Mourning Dove", code: "moudov", count: 0, maxConfidence: 0.95, hourly: h({}), firstSeenDaysAgo: 150, weekCount: 14, allCount: 1630, lastHeardDaysAgo: 1 },
+  { scientific: "Calypte anna", common: "Anna's Hummingbird", code: "annhum", count: 0, maxConfidence: 0.9, hourly: h({}), firstSeenDaysAgo: 140, weekCount: 12, allCount: 812, lastHeardDaysAgo: 3 },
+  { scientific: "Thryomanes bewickii", common: "Bewick's Wren", code: "bewwre", count: 0, maxConfidence: 0.91, hourly: h({}), firstSeenDaysAgo: 120, weekCount: 10, allCount: 655, lastHeardDaysAgo: 2 },
+  { scientific: "Spinus psaltria", common: "Lesser Goldfinch", code: "lesgol", count: 0, maxConfidence: 0.88, hourly: h({}), firstSeenDaysAgo: 110, weekCount: 9, allCount: 590, lastHeardDaysAgo: 4 },
+  { scientific: "Zonotrichia leucophrys", common: "White-crowned Sparrow", code: "whcspa", count: 0, maxConfidence: 0.92, hourly: h({}), firstSeenDaysAgo: 60, weekCount: 7, allCount: 233, lastHeardDaysAgo: 2 },
+  { scientific: "Mimus polyglottos", common: "Northern Mockingbird", code: "normoc", count: 0, maxConfidence: 0.89, hourly: h({}), firstSeenDaysAgo: 155, weekCount: 6, allCount: 1290, lastHeardDaysAgo: 5 },
+  { scientific: "Sayornis saya", common: "Say's Phoebe", code: "saypho", count: 0, maxConfidence: 0.86, hourly: h({}), firstSeenDaysAgo: 90, weekCount: 5, allCount: 140, lastHeardDaysAgo: 3 },
+  { scientific: "Corthylio calendula", common: "Ruby-crowned Kinglet", code: "ruckin", count: 0, maxConfidence: 0.84, hourly: h({}), firstSeenDaysAgo: 50, weekCount: 4, allCount: 61, lastHeardDaysAgo: 6 },
+  { scientific: "Campylorhynchus brunneicapillus", common: "Cactus Wren", code: "cacwre", count: 0, maxConfidence: 0.82, hourly: h({}), firstSeenDaysAgo: 130, weekCount: 2, allCount: 97, lastHeardDaysAgo: 5 },
+  { scientific: "Callipepla gambelii", common: "Gambel's Quail", code: "gamqua", count: 0, maxConfidence: 0.8, hourly: h({}), firstSeenDaysAgo: 100, weekCount: 2, allCount: 44, lastHeardDaysAgo: 6 },
 ];
 
 export const SOURCES: SourceRef[] = [
@@ -180,7 +203,9 @@ function rangeStats(seed: SpeciesSeed, now: Date, count: number, periodDays: num
     max_confidence: seed.maxConfidence,
     avg_confidence: Math.round((seed.maxConfidence - 0.2) * 100) / 100,
     first_heard: isoDateTime(daysAgo(now, periodDays === null ? seed.firstSeenDaysAgo : Math.min(seed.firstSeenDaysAgo, periodDays - 1))),
-    last_heard: isoDateTime(minutesAgo(now, 20)),
+    last_heard: isoDateTime(
+      seed.lastHeardDaysAgo != null ? daysAgo(now, seed.lastHeardDaysAgo) : minutesAgo(now, 20),
+    ),
     hourly_counts: null,
     first_seen: isoDateTime(daysAgo(now, seed.firstSeenDaysAgo)),
     is_new: periodDays === null ? seed.firstSeenDaysAgo < 7 : seed.firstSeenDaysAgo < periodDays,
@@ -311,7 +336,7 @@ export function buildSpecies(
   const rows =
     period === "today"
       ? SPECIES_SEEDS.map((s) => dayStats(s, now))
-      : SPECIES_SEEDS.map((s) =>
+      : [...SPECIES_SEEDS, ...WEEK_ONLY_SEEDS].map((s) =>
           rangeStats(s, now, period === "week" ? s.weekCount : s.allCount, period === "week" ? 7 : null),
         );
   rows.sort((a, b) => b.count - a.count);
@@ -332,7 +357,7 @@ export function buildDetections(
   const limit = options.limit ?? 20;
   const offset = options.offset ?? 0;
   const seeds = options.species
-    ? SPECIES_SEEDS.filter((s) => s.scientific === options.species)
+    ? [...SPECIES_SEEDS, ...WEEK_ONLY_SEEDS].filter((s) => s.scientific === options.species)
     : SPECIES_SEEDS;
   const total = seeds.reduce((sum, s) => sum + s.allCount, 0);
   const detections = seeds.length
@@ -360,9 +385,28 @@ export function buildActivityDay(date: string | undefined, now: Date = new Date(
   };
 }
 
-export function buildActivityRange(days = 7, now: Date = new Date()): ActivityRangeResponse {
+export function buildActivityRange(
+  days = 7,
+  now: Date = new Date(),
+  species?: string,
+): ActivityRangeResponse {
   const today = SPECIES_SEEDS.reduce((sum, s) => sum + s.count, 0);
-  const rows = weekDays(now, today, days);
+  let rows = weekDays(now, today, days);
+  const seed = species ? [...SPECIES_SEEDS, ...WEEK_ONLY_SEEDS].find((s) => s.scientific === species) : undefined;
+  if (species) {
+    // One species: its share of each day, with some day-to-day variation.
+    const share = seed ? seed.weekCount / 1542 : 0;
+    rows = rows.map((d, i) => {
+      const back = rows.length - 1 - i;
+      if (!seed) return { ...d, count: 0 };
+      if (back === 0) return { ...d, count: seed.count };
+      if (seed.lastHeardDaysAgo != null && back < seed.lastHeardDaysAgo) return { ...d, count: 0 };
+      if (back > seed.firstSeenDaysAgo) return { ...d, count: 0 };
+      const wobble = 0.55 + (((i * 7919 + seed.code.length * 31) % 97) / 97) * 0.9;
+      const base = WEEK_COUNTS[i % WEEK_COUNTS.length] ?? 0;
+      return { ...d, count: Math.round(base * share * wobble) };
+    });
+  }
   return {
     start_date: rows[0]?.date ?? isoDate(now),
     end_date: isoDate(now),
