@@ -78,18 +78,6 @@ def test_only_stdlib_aiohttp_and_yarl_are_imported() -> None:
                 )
 
 
-def test_legacy_names_stay_importable() -> None:
-    """Until B2 and B3 land (§19.3)."""
-    from custom_components.birdnet_go.api import (
-        BirdNetApiError,
-        BirdNetAuthError,
-        BirdNetClient,
-    )
-
-    assert issubclass(BirdNetAuthError, BirdNetApiError)
-    assert BirdNetClient.__name__ == "BirdNetClient"
-
-
 def test_public_names_are_exported() -> None:
     for name in api.__all__:
         assert hasattr(api, name), name

@@ -10,11 +10,11 @@ import wave
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.birdnet_go.api import BirdNetAuthError, BirdNetClient
+from custom_components.birdnet_go.api import BirdNetGoAuthError, BirdNetGoClient
 from tests.mock_server.state import MODES, load_fixture
 
 SECURED = ["password", "guest", "private"]
@@ -328,10 +328,12 @@ async def test_payload_shapes_match_fixtures(mock_birdnet, http):
 
 
 async def test_api_client_open_mode(hass, mock_birdnet):
-    client = BirdNetClient(async_get_clientsession(hass), mock_birdnet.url)
-    assert (await client.health())["status"] == "healthy"
-    assert (await client.system_info())["hostname"] == "birdnet-mock"
-    assert (await client.realtime_settings())["rtsp"]["streams"]
+    session = async_create_clientsession(
+        hass, cookie_jar=aiohttp.CookieJar(unsafe=True)
+    )
+    client = BirdNetGoClient(session, mock_birdnet.url)
+    await client.async_connect()
+    assert (await client.health()).status == "healthy"
     assert await client.recent_detections()
     assert await client.species_daily()
     assert await client.species_summary()
@@ -339,18 +341,19 @@ async def test_api_client_open_mode(hass, mock_birdnet):
 
 @pytest.mark.parametrize("mock_birdnet", ["private"], indirect=True)
 async def test_api_client_private_mode(hass, mock_birdnet):
-    client = BirdNetClient(async_get_clientsession(hass), mock_birdnet.url)
-    with pytest.raises(BirdNetAuthError):
-        await client.health()
+    session = async_create_clientsession(
+        hass, cookie_jar=aiohttp.CookieJar(unsafe=True)
+    )
+    client = BirdNetGoClient(session, mock_birdnet.url)
+    with pytest.raises(BirdNetGoAuthError):
+        await client.async_connect()
 
 
 @pytest.mark.parametrize("mock_birdnet", ["open", "password", "guest"], indirect=True)
 async def test_integration_sets_up(hass, mock_birdnet):
     entry = MockConfigEntry(
         domain="birdnet_go",
-        data={"host": mock_birdnet.host, "port": mock_birdnet.port},
-        # Legacy, remove with B3: the v0.2.0 setup path still reads v1 data,
-        # but the flow is now version 2 and B2 wires in the migration.
+        data={"url": mock_birdnet.url},
         version=2,
     )
     entry.add_to_hass(hass)

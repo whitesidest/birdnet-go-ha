@@ -20,10 +20,6 @@ from .errors import (
     BirdNetGoResponseError,
     BirdNetGoTimeoutError,
 )
-
-# Legacy, remove with B2/B3: the v0.2.0 client used by the current
-# coordinator, config flow and __init__.py (architecture.md §19.3).
-from .legacy import BirdNetApiError, BirdNetAuthError, BirdNetClient
 from .models import (
     AccessMode,
     AccessState,
@@ -106,9 +102,4 @@ __all__ = [
     "StreamPending",
     "SunTimes",
     "parse_sse",
-]
-__all__ += [  # Legacy, remove with B2/B3
-    "BirdNetApiError",
-    "BirdNetAuthError",
-    "BirdNetClient",
 ]

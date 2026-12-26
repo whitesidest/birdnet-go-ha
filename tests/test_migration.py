@@ -4,18 +4,23 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.birdnet_go.const import (
     CONF_MIN_CONFIDENCE,
+    CONF_PASSWORD,
     CONF_URL,
     CONF_VERIFY_SSL,
     DOMAIN,
 )
 from custom_components.birdnet_go.migration import async_migrate_entry
+from tests.mock_server.server import MockBirdNet
 
 V1_DATA = {
     "host": "Birdnet.Example",
@@ -130,3 +135,90 @@ async def test_migrate_future_version(hass: HomeAssistant) -> None:
     entry = _v1_entry(hass, version=3)
     assert not await async_migrate_entry(hass, entry)
     assert entry.version == 3
+
+
+# --- migration through setup ---------------------------------------------------
+
+
+def _v020_entry(hass: HomeAssistant, server: MockBirdNet) -> MockConfigEntry:
+    """A config entry exactly as v0.2.0 stored it."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="BirdNET-Go (birdnet-mock)",
+        version=1,
+        unique_id=f"{server.host}:{server.port}",
+        data={
+            "host": server.host,
+            "port": server.port,
+            "ssl": False,
+            "verify_ssl": True,
+            "token": "stale-bearer-token",
+            CONF_MIN_CONFIDENCE: 0.5,
+        },
+        options={"audio_level_interval": 0},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def test_v020_entry_migrates_and_sets_up(
+    hass: HomeAssistant, mock_birdnet: MockBirdNet
+) -> None:
+    entry = _v020_entry(hass, mock_birdnet)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.version == 2
+    assert entry.minor_version == 1
+    assert entry.data == {CONF_URL: mock_birdnet.url, CONF_VERIFY_SSL: True}
+    assert entry.options == {"audio_level_interval": 0, CONF_MIN_CONFIDENCE: 0.5}
+    assert entry.unique_id == f"{mock_birdnet.host}:{mock_birdnet.port}"
+    assert entry.title == "BirdNET-Go"
+    assert entry.runtime_data.coordinator.min_confidence == 0.5
+    hub = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+    assert hub is not None
+    assert hub.name == "BirdNET-Go"
+    # The dropped token is never sent.
+    assert mock_birdnet.requests
+    for request in mock_birdnet.requests:
+        assert "Authorization" not in request["headers"]
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("mock_birdnet", ["private"], indirect=True)
+async def test_v020_entry_on_private_server_asks_for_password(
+    hass: HomeAssistant, mock_birdnet: MockBirdNet
+) -> None:
+    """The token is gone, so a server that needs sign-in starts reauth."""
+    entry = _v020_entry(hass, mock_birdnet)
+
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.version == 2
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    (flow,) = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flow["context"]["source"] == SOURCE_REAUTH
+    assert flow["step_id"] == "reauth_confirm"
+
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {CONF_PASSWORD: mock_birdnet.password}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_PASSWORD] == mock_birdnet.password
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_future_entry_does_not_set_up(hass: HomeAssistant) -> None:
+    entry = _v1_entry(hass, version=3)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR

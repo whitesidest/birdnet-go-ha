@@ -81,10 +81,3 @@ EVENT_TYPES = [
 # Recent rows searched for a pushed detection's year and season flags.
 TRACKING_LOOKUP_LIMIT = 20
 
-# Legacy, remove with B3: the v1 config entry keys and defaults still used by
-# the v0.2.0 config flow and by setup's v1 fallback (architecture.md §19.3).
-CONF_HOST = "host"
-CONF_PORT = "port"
-CONF_SSL = "ssl"
-CONF_TOKEN = "token"
-DEFAULT_SSL = False
