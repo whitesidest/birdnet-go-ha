@@ -169,6 +169,12 @@ export class BirdnetGoSpeciesCard extends BirdnetGoBaseCard<SpeciesCardConfig> {
       .list {
         --photo-w: 40px;
         --strip-w: 168px;
+        /* The name column fills first, up to the width that keeps a long
+           name and its New badge on one line; the bar takes what is left
+           (at least 80 px). A fixed limit, so every row's bar starts at the
+           same x. */
+        --name-w: 17.5rem;
+        --bar-min: 80px;
         display: flex;
         flex-direction: column;
         margin: -6px -8px;
@@ -185,7 +191,7 @@ export class BirdnetGoSpeciesCard extends BirdnetGoBaseCard<SpeciesCardConfig> {
       .row {
         display: grid;
         grid-template-columns:
-          var(--photo-w) minmax(0, 1fr) var(--strip-w) minmax(80px, 1fr)
+          var(--photo-w) minmax(0, var(--name-w)) var(--strip-w) minmax(var(--bar-min), 1fr)
           var(--count-w, 3ch);
         grid-template-areas:
           "photo common strip bar count"
@@ -204,7 +210,7 @@ export class BirdnetGoSpeciesCard extends BirdnetGoBaseCard<SpeciesCardConfig> {
         cursor: pointer;
       }
       .list[data-images="off"] .row {
-        grid-template-columns: minmax(0, 1fr) var(--strip-w) minmax(80px, 1fr) var(--count-w, 3ch);
+        grid-template-columns: minmax(0, var(--name-w)) var(--strip-w) minmax(var(--bar-min), 1fr) var(--count-w, 3ch);
         grid-template-areas:
           "common strip bar count"
           "sci strip bar count";
@@ -320,6 +326,19 @@ export class BirdnetGoSpeciesCard extends BirdnetGoBaseCard<SpeciesCardConfig> {
       .sk-count {
         width: 3ch;
         margin-inline-start: auto;
+      }
+
+      /* ---- Wide but tight: 560 to 719 px ---------------------------------- */
+      /* The strip and the bar give up a little so a long name and its badge
+         still fit on one line. */
+      @container bn (max-width: 719px) {
+        .list {
+          --strip-w: 144px;
+          --bar-min: 56px;
+        }
+        .list[data-strip="off"] {
+          --strip-w: 0px;
+        }
       }
 
       /* ---- Medium: 340 to 559 px ----------------------------------------- */

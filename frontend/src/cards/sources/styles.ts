@@ -151,6 +151,19 @@ export const sourcesStyles = css`
   .hearing {
     overflow-wrap: anywhere;
   }
+  /* The figure is a peak level out of 100: the caption says what it is. */
+  .level {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .level-cap {
+    color: var(--bn-text-2);
+    font-size: 12px;
+    line-height: 16px;
+  }
   .today {
     color: var(--bn-text-2);
     font-size: 12px;
