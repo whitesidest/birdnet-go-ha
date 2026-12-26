@@ -1,0 +1,109 @@
+# BirdNET-Go dashboard, written out by hand.
+#
+# The quickest way to get this view is the dashboard strategy, which builds
+# it for you and keeps up with your servers:
+#
+#   Settings → Dashboards → Add dashboard → New dashboard from scratch,
+#   open it, ⋮ → Edit dashboard → ⋮ → Raw configuration editor, and paste:
+#
+#     strategy:
+#       type: custom:birdnet-go
+#
+#   Or, as one view inside a dashboard you already have:
+#
+#     views:
+#       - strategy:
+#           type: custom:birdnet-go
+#           # entry_id: 01JF0000000000000000000000  # which server; the first one otherwise
+#           # hide: [server]                         # cards to leave out
+#           # cards:                                 # options for single cards
+#           #   species: {rows: 12}
+#
+# Use this file instead when you want to rearrange the cards, mix in your own
+# or change titles. Paste it into the raw configuration editor of a new
+# dashboard (it replaces everything there), or copy the view under `views:`
+# into an existing one. It is the same layout the strategy produces.
+#
+# The cards need the BirdNET-Go integration with its "Register the dashboard
+# cards" option on (the default), which loads them into every dashboard; no
+# resource to add.
+#
+# entry_id: with one BirdNET-Go server, leave every `entry_id` out. With
+# several, set it on each card. Every card's visual editor offers a server
+# picker when there is more than one, and writes the entry id for you.
+
+title: BirdNET-Go
+views:
+  - title: Birds
+    path: birds
+    icon: mdi:bird
+    # Sections view: each section below is one column on a desktop (up to
+    # three side by side) and the sections stack in order on a phone.
+    type: sections
+    max_columns: 3
+    sections:
+      # ---- Now: what is being heard ---------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: Now
+            heading_style: title
+            icon: mdi:bird
+          # The latest detection with its photo, spectrogram and playback,
+          # and the few before it.
+          - type: custom:birdnet-go-detection-card
+            # entry_id: 01JF0000000000000000000000
+            # source: deck           # only one microphone's detections
+            # show_spectrogram: true
+            # show_audio: true
+            # recent_count: 4        # 0 to 12 earlier detections
+          # Headline numbers. Tiles: detections_today, species_today,
+          # new_species_today, detections_week, species_week, species_total.
+          - type: custom:birdnet-go-stats-card
+            # stats: [detections_today, species_today, new_species_today, species_total]
+            # show_trend: true       # 7-day sparkline on detections today
+
+      # ---- Today: what the day looked like ------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: Today
+            heading_style: title
+            icon: mdi:calendar-today
+          # Species ranked by detections, with an hour-of-day strip. Tap a
+          # species for its photo, recordings and history.
+          - type: custom:birdnet-go-species-card
+            # period: today          # today, week or all
+            # show_period_toggle: true
+            # sort: count            # count, recent, name or confidence
+            # rows: 8                # 0 shows all
+            # show_heat_strip: true
+            # show_images: true
+          # Detections through the day (by species and hour, with sunrise and
+          # sunset), or day by day over a week or a month.
+          - type: custom:birdnet-go-activity-card
+            # view: day              # day or week
+            # show_view_toggle: true
+            # rows: 6                # species rows; 0 shows totals only
+            # days: 7                # 7, 14 or 30 in the week view
+            # show_sun: true
+
+      # ---- Station: microphones and the server -----------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: Station
+            heading_style: title
+            icon: mdi:access-point
+          # Each microphone: last species heard, live sound level, today's
+          # count. Remove this card if the integration uses guest access
+          # (no password): sources are hidden then.
+          - type: custom:birdnet-go-sources-card
+            # sources: [deck, front_yard]   # which ones, in this order
+            # compact: false         # one line per source
+            # show_levels: true
+            # show_pending: true     # "Hearing now: ..."
+          # Server health: online state, streams, CPU, memory, disk, version.
+          - type: custom:birdnet-go-server-card
+            # show_resources: true
+            # show_details: true
