@@ -1,0 +1,140 @@
+# Self-assessment against the Home Assistant Integration Quality Scale
+# (https://developers.home-assistant.io/docs/core/integration-quality-scale/).
+#
+# For information only: hassfest validates this file for core integrations and
+# skips custom ones, and manifest.json declares no quality_scale. A rule is
+# "done" only if the code on main does it; "todo" comments name the issue
+# (tracked in issue 25) expected to close the gap. Re-assess before v1.0.
+rules:
+  # Bronze
+  action-setup:
+    status: todo
+    comment: >-
+      async_setup already calls services.async_setup, but the actions themselves
+      arrive with issue 10.
+  appropriate-polling: done
+  brands:
+    status: done
+    comment: >-
+      The icon and logo ship in brand/, which Home Assistant 2026.3 and later
+      reads. They are not in home-assistant/brands, so older versions show a
+      placeholder.
+  common-modules: done
+  config-flow:
+    status: todo
+    comment: >-
+      Set-up is through the UI, but the flow still asks for the v0.2.0 host, port
+      and token. The URL and password flow is issue 7.
+  config-flow-test-coverage:
+    status: todo
+    comment: Issue 7.
+  dependency-transparency:
+    status: exempt
+    comment: No requirements; the API client is part of the integration.
+  docs-actions:
+    status: todo
+    comment: Issue 21, after issue 10.
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions of its own.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions:
+    status: todo
+    comment: Issue 21.
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers of its own.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: todo
+    comment: Issue 10.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: todo
+    comment: The README covers only part of the options (issue 21).
+  docs-installation-parameters:
+    status: todo
+    comment: The README describes the v0.2.0 fields (issue 21).
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates:
+    status: todo
+    comment: No platform sets PARALLEL_UPDATES yet (issues 8 and 9).
+  reauthentication-flow:
+    status: todo
+    comment: >-
+      Setup and polling raise ConfigEntryAuthFailed, but the flow has no reauth
+      step yet (issue 7).
+  test-coverage:
+    status: todo
+    comment: config_flow.py is far below 95% coverage (issues 7 and 12).
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: todo
+    comment: >-
+      Not implemented. Whether BirdNET-Go advertises anything discoverable has
+      not been investigated.
+  discovery-update-info:
+    status: todo
+    comment: Depends on discovery.
+  docs-data-update:
+    status: todo
+    comment: Issue 21.
+  docs-examples: done
+  docs-known-limitations:
+    status: todo
+    comment: Issue 21.
+  docs-supported-devices:
+    status: todo
+    comment: Supported BirdNET-Go versions are not documented yet (issue 21).
+  docs-supported-functions:
+    status: todo
+    comment: The README lists the v0.2.0 entities only (issue 21).
+  docs-troubleshooting:
+    status: todo
+    comment: Issue 21.
+  docs-use-cases:
+    status: todo
+    comment: Issue 21.
+  dynamic-devices: done
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: todo
+    comment: No entity is disabled by default yet (issue 8).
+  entity-translations:
+    status: todo
+    comment: The uptime sensor still has a hardcoded name (issue 8).
+  exception-translations:
+    status: todo
+    comment: The strings exist; the code that raises them is issue 10.
+  icon-translations:
+    status: todo
+    comment: There is no icons.json yet (issue 8).
+  reconfiguration-flow:
+    status: todo
+    comment: Issue 7.
+  repair-issues: done
+  stale-devices: done
+
+  # Platinum
+  async-dependency:
+    status: done
+    comment: The bundled client is asyncio only.
+  inject-websession: done
+  strict-typing:
+    status: todo
+    comment: mypy is strict for api/ only.
